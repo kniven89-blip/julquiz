@@ -213,23 +213,9 @@ const Q = [
  {type:'mc',cat:'Tomten',q:'Hur många renar drar tomtens släde i den klassiska dikten – Rudolf ej medräknad?',opts:['6','8','9','12'],a:'B',quip:'Rudolf kom in senare som konsult.',fact:'Dikten "A Visit from St. Nicholas" från 1823 gav renarna deras namn.'},
  {type:'heist',cat:'🚨 Rånfråga',q:'Vilket datum firas Lucia i Sverige?',opts:['6 december','13 december','24 december'],a:'B',quip:'Den 6 december är det Finlands dag – inte luciatåg.',fact:'Lucia firades förr natten till 13 december, som enligt den gamla kalendern var årets längsta natt.'},
  {type:'mc',cat:'Julmusik',q:'Vad heter "Stilla natt" på originalspråket tyska?',opts:['Stille Nacht','O Tannenbaum','Leise rieselt der Schnee','Kling, Glöckchen'],a:'A',quip:'"O Tannenbaum" är granens egen låt. Den vill inte prata om det.',fact:'"Stille Nacht" framfördes första gången på julafton 1818 i Oberndorf i Österrike.'},
- {type:'final',cat:'⭐ Finalfråga',q:'Vad var årets bästa stund? (Alla svar är rätt – snabbast vinner!)',opts:['Julfesten','Sommaren','Kollegorna','Fikat'],quip:'Rätt svar: ja.',fact:'Snabbheten avgör – alla svar ger poäng.'}
+ {type:'final',cat:'⭐ Finalfråga',q:'Vad var årets bästa stund? (Alla svar är rätt – snabbast vinner!)',opts:['Julafton','Sommaren','Nyårsafton','Midsommar'],quip:'Rätt svar: ja.',fact:'Snabbheten avgör – alla svar ger poäng.'}
 ];
 
-// Avslutningen: nyckeltal (EXEMPEL – byt mot era egna)
-const STATS = [
- {f:2.1,t:3.8,d:1,s:' ⭐',l:'Kundbetyg, från → till'},
- {f:0,t:12480,d:0,s:'',l:'Nöjda kunder'},
- {f:0,t:312,d:0,s:'',l:'Leveranser i rätt tid'},
- {f:0,t:48,d:0,s:'',l:'Nya kollegor'},
- {f:0,t:1700,d:0,s:' 🍪',l:'Uppätna lussebullar'},
- {f:0,t:96,d:0,s:' %',l:'Svarade "trivs bra"'},
- {f:0,t:4,d:0,s:'',l:'Nya butiker'},
- {f:0,t:27,d:0,s:' ton',l:'Kaffe – ungefär'},
- {f:0,t:1,d:0,s:'',l:'Fantastiskt team'},
- {f:0,t:365,d:0,s:'',l:'Dagar tillsammans'}
-];
-const THANKS = ['Tack för att ni har kämpat, skrattat och burit varandra.','Varje siffra här är er förtjänst.','Vila nu, ät gott och krama dem ni tycker om.','God jul och gott nytt år! 🎄'];
 /* ================================================= */
 
 const $=i=>document.getElementById(i);
@@ -448,7 +434,6 @@ function transition(o,n){
   if(ch){
    if(n.phase==='lobby')playLoop('lobby');
    else if(n.phase==='question'&&!n.closed)playLoop('stress');
-   else if(n.phase==='thanks'){playLoop('calm');thxT0=Date.now();confetti(5000)}
    else if(n.phase==='countdown')stopLoop();
    else if(['reveal','bet','heistintro','heist','scores','end'].includes(n.phase))stopLoop();
    if(n.phase==='reveal'){SFX.fanfare();if(Q[n.qi]?.type==='final')confetti(4000)}
@@ -461,7 +446,6 @@ function transition(o,n){
   if(n.phase==='end'&&ch&&n.podium)shownPod=n.podium;
  }else{
   if(n.phase==='reveal'&&ch&&me&&P[me]){setTimeout(()=>{const c=calc(),r=c.res[n.qi]?.[me];if(!r)return;(['right','double','place'].includes(r.k)?SFX.right:SFX.wrong)()},50)}
-  if(n.phase==='thanks'&&ch){thxT0=Date.now();confetti(4000)}
   if(n.phase==='end'&&n.podium>=3&&o.podium<3)confetti(5000);
  }
  if(ch)heistTarget=null;
@@ -507,15 +491,7 @@ function tick(){
   }
   if(view==='player'&&rem<=0&&!S.closed&&lastHtml.includes('data-ans')){lastHtml='';render()}
  }
- if(S.phase==='thanks')thxStep();
 }
-function thxStep(){
- const el=document.querySelectorAll('.stat');if(!el.length)return;const dt=Date.now()-thxT0;
- el.forEach((e,i)=>{const s0=i*1100,st=STATS[i];if(dt<s0)return;e.classList.add('on');const p=Math.min(1,(dt-s0)/900),v=st.f+(st.t-st.f)*(1-(1-p)**3);
-  const txt=(st.f?st.f.toLocaleString('sv-SE',{minimumFractionDigits:st.d})+' → ':'')+v.toLocaleString('sv-SE',{minimumFractionDigits:st.d,maximumFractionDigits:st.d})+st.s;const vv=e.querySelector('.v');if(vv.textContent!==txt)vv.textContent=txt});
- const base=STATS.length*1100+800;document.querySelectorAll('.lines p').forEach((p,i)=>{if(dt>base+i*1600)p.classList.add('on')});
-}
-
 /* ================= RENDER: VÄRD ================= */
 function optsHtml(q,c,revealed){
  const key=S.revealed[S.qi];const cnt=q.opts.map((_,i)=>c.ids.filter(id=>P[id].answers?.[S.qi]?.c===i).length);
@@ -564,11 +540,6 @@ function hostPodium(c){
  const r=c.rank;const slot=(pl,cls)=>{const id=r[pl-1];const show=shownPod>=4-pl&&id;return`<div class="pod ${cls}"><div class="${show?'':'hidden'}">${id?pav(id,pl===1?150:120):''}<h2>${esc(id?pname(id):'')}</h2><div class="pts">${id?nf(c.tot[id])+' p':''}</div></div><div class="blk">${pl}</div></div>`};
  return`<h1 style="font-size:60px;text-align:center;color:var(--gold)">🏆 Prispallen</h1><div class="podium">${slot(2,'p2')}${slot(1,'p1')}${slot(3,'p3')}</div>`;
 }
-function thanksHtml(big){
- return`<div class="thx" style="display:flex;flex-direction:column;justify-content:center;flex:1"><h1>❤️ Tack för ${YEAR} ❤️</h1><p class="an" style="text-align:center;font-size:${big?'30px':'20px'};color:var(--frost);margin:6px 0 0">Det här gjorde VI i år</p>
- <div class="stats">${STATS.map(s=>`<div class="stat card"><div class="v">${s.f?s.f.toLocaleString('sv-SE',{minimumFractionDigits:s.d}):'0'}</div><div class="l">${esc(s.l)}</div></div>`).join('')}</div>
- <div class="lines">${THANKS.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
-}
 function renderHost(){
  pkN=0;const c=calc();let h='';
  const ph=S.phase;
@@ -584,10 +555,9 @@ function renderHost(){
  else if(ph==='question'||ph==='reveal')h=hostQuestion(c);
  else if(ph==='scores')h=hostScores(c);
  else if(ph==='end')h=hostPodium(c);
- else if(ph==='thanks')h=thanksHtml(true);
  const q=Q[S.qi];
  document.body.classList.toggle('noticker',(ph==='question'||ph==='reveal')&&!!(q?.img||q?.imgs)||['scores','end','thanks'].includes(ph));
- if(h!==lastHtml){$('main').innerHTML=h;lastHtml=h;if(ph==='lobby')drawQr();if(ph==='thanks')thxStep()}
+ if(h!==lastHtml){$('main').innerHTML=h;lastHtml=h;if(ph==='lobby')drawQr()}
  renderCtrl();tick();
 }
 function joinUrl(){return location.href.split(/[?#]/)[0]+'?r='+encodeURIComponent(H?.id||'')+(BIX?'&b='+BIX:'')}
@@ -604,7 +574,7 @@ function renderCtrl(){
  else if(ph==='reveal')main=B('scores','Ställning 📊')+(q?.type==='heist'?B('heist','Rånet! 🚨','g'):B('next',last?'Prispall 🏆':'Nästa fråga ▶','g'));
  else if(ph==='heist')main=B('scores','Ställning 📊')+B('next',last?'Prispall 🏆':'Nästa fråga ▶','g');
  else if(ph==='scores')main=B('next',last?'Prispall 🏆':'Nästa fråga ▶','g');
- else if(ph==='end')main=S.podium<3?B('pod',['3:e plats 🥁','2:a plats 🥁','Vinnaren 🥁'][S.podium],'y'):B('thanks','Avslutning ❤️','g');
+ else if(ph==='end')main=S.podium<3?B('pod',['3:e plats 🥁','2:a plats 🥁','Vinnaren 🥁'][S.podium],'y'):'';
  const names={lobby:'Lobby',countdown:'Nedräkning',question:'Fråga',reveal:'Facit',bet:'Kvitt/dubbelt',heistintro:'Rånfråga',heist:'Rånet',scores:'Ställning',end:'Prispall',thanks:'Avslutning'};
  const html=`<span id="ph">${names[ph]||ph}${['question','reveal','bet','heistintro','heist','scores'].includes(ph)?' · '+(S.qi+1)+'/'+Q.length:''}</span>${main}<span class="sp"></span>${B('players','Spelare 👥','ghost')}${B('music',A.musicOn?'🎵 Musik på':'🎵 Musik av','ghost')}${B('fx',A.fxOn?'🔊 Effekter på':'🔇 Effekter av','ghost')}${B('dev',dev==='mobil'?'📱 Mobil':'💻 Dator','ghost')}${B('fs','⛶ Helskärm','ghost')}${B('new','↺ Nytt quiz','ghost')}${B('view','Testa som spelare','ghost')}`;
  const el=$('ctrl');if(el._h!==html){el.innerHTML=html;el._h=html}
@@ -641,7 +611,6 @@ function renderPlayer(){
     h=top+`<div style="text-align:center">${robberSvg(150)}<h2 style="font-size:28px">${m}</h2></div>`}}
   else if(ph==='scores'){const pl=1+c.rank.filter(x=>c.tot[x]>tot).length;h=top+`<div class="rbox ok" style="background:var(--card);border:1px solid var(--gold)"><p class="an" style="font-size:20px">Din placering</p><h2 style="font-size:64px;color:var(--gold)">${dq?'–':pl+'.'}</h2><p>${nf(tot)} p av ${c.rank.length} spelare</p></div>`+c.rank.slice(0,5).map((id,i)=>`<div class="ph" style="font-size:16px"><span>${1+c.rank.filter(x=>c.tot[x]>c.tot[id]).length}. ${pav(id,24)} ${esc(pname(id))}</span><span>${nf(c.tot[id])}</span></div>`).join('')}
   else if(ph==='end'){const r=c.rank;h=top+`<h2 style="font-size:36px;color:var(--gold);text-align:center">🏆 Prispallen</h2>`+[3,2,1].filter(pl=>S.podium>=4-pl).map(pl=>`<div class="rbox ${pl===1?'ok':'gray'}" style="${pl===1?'background:linear-gradient(90deg,#b8860b,var(--gold));color:#2a1a00':''}"><p class="an">${pl}:a plats</p>${r[pl-1]?pav(r[pl-1],70):''}<h2>${esc(r[pl-1]?pname(r[pl-1]):'–')}</h2></div>`).join('')+(S.podium<3?'<p style="text-align:center">🥁 Håll i er…</p>':'')}
-  else if(ph==='thanks')h=top+`<div style="text-align:center;padding-top:6vh"><h1 style="font-size:44px;color:var(--gold)">❤️ Tack för ${YEAR} ❤️</h1><p style="font-size:18px">Titta på storbilden. God jul! 🎄</p><p class="muted">Du slutade på ${nf(tot)} p.</p></div>`;
  }
  if(ready&&!netOk&&mine)h=`<div class="ansok" style="background:var(--red)">Tappade kontakten – återansluter…</div>`+h;
  if(h!==lastHtml){const keep=$('nm')?.value,kn=$('num')?.value;$('main').innerHTML=h;lastHtml=h;if(keep&&$('nm'))$('nm').value=keep;if(kn&&$('num'))$('num').value=kn}
@@ -702,7 +671,6 @@ document.addEventListener('click',async e=>{
   else if(act==='heist')setS({phase:'heist'});
   else if(act==='next')next();
   else if(act==='pod')setS({podium:Math.min(3,(S.podium||0)+1)});
-  else if(act==='thanks')setS({phase:'thanks'});
   else if(act==='players')showPlayers();
   else if(act==='closeovl')$('ovl').style.display='none';
   else if(act==='music'){A.musicOn=!A.musicOn;if(A.musicOn){const w={lobby:'lobby',thanks:'calm'}[S.phase]||(S.phase==='question'&&!S.closed?'stress':null);playLoop(w)}else stopLoop();renderCtrl()}
