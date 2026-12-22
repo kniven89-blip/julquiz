@@ -192,7 +192,7 @@ body.player .robber{display:none}
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
 {
 /* ================= INSTÄLLNINGAR ================= */
@@ -242,7 +242,8 @@ const ls={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v)
 
 let dev=ls.get('quiz_dev')||((matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<700)?'mobil':'dator');
 const HOSTID=new URLSearchParams(location.search).get('r');
-const isHost=!HOSTID;let view=isHost?'host':'player',ready=false,netOk=false,me=null,peer=null,conn=null;
+const isHost=!HOSTID;let view=isHost?'host':'player',ready=false,netOk=false,me=null,mq=null,netMsg='Startar…',gotState=false,netT0=Date.now();
+const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 let S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},closed:false,closedBy:null,t0:0};
 let P={},unsubP=null,subRound=null,lastHtml='',autoBusy=false,shownPod=0,heistTarget=null,joinErr='',thxT0=0;
@@ -376,30 +377,42 @@ function calc(){
  return{ids,tot,last,res,rob,rank};
 }
 
-/* ================= NÄTVERK (PeerJS, värden är servern) ================= */
-let H=null;const conns=new Map();
+/* ================= NÄTVERK (MQTT via publik server – värden är "servern") ================= */
+let H=null,BIX=0;const seen=new Map();
+const base=()=>'julquiz2026/'+(isHost?H.id:HOSTID);
 function keyOf(q){return typeof q.a==='string'?L.indexOf(q.a.toUpperCase()):q.a}
 function setS(patch){commit({...S,...patch});changed()}
-function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,S,P}))}catch{}clearTimeout(changed._t);changed._t=setTimeout(broadcast,40)}
+function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,S,P}))}catch{}clearTimeout(changed._t);changed._t=setTimeout(broadcast,60)}
 function pubP(pid){const rv=S.revealed||{},o={};for(const[id,p]of Object.entries(P)){const own=id===pid;const f=x=>{const r={};for(const k in x||{})if(own||k in rv)r[k]=x[k];return r};o[id]={name:p.name,av:p.av,hat:p.hat,round:p.round,answers:f(p.answers),bets:f(p.bets),heist:p.heist||{}}}return o}
-function sendTo(c){const i=conns.get(c);if(!i||!c.open)return;try{c.send({t:'st',S,P:pubP(i.pid),me:i.pid})}catch{}}
-function broadcast(){for(const c of conns.keys())sendTo(c);render()}
+function pub(topic,obj,retain=false){if(!mq||!mq.connected)return false;try{mq.publish(topic,JSON.stringify(obj),{qos:0,retain});return true}catch{return false}}
+function sendTo(pid){pub(base()+'/down/'+pid,{t:'st',S,P:pubP(pid),me:pid})}
+function broadcast(){const now=Date.now();for(const[pid,t]of seen)if(now-t<120000||P[pid])sendTo(pid);render()}
+const online=()=>[...seen.values()].filter(t=>Date.now()-t<30000).length;
+function mkClient(url,onMsg,onUp){
+ if(!window.mqtt){netMsg='Kunde inte ladda anslutningen – kontrollera internet och ladda om.';ready=true;render();return null}
+ const c=mqtt.connect(url,{clientId:'jq_'+rid(10),reconnectPeriod:2000,connectTimeout:8000,clean:true,keepalive:30});
+ c.on('connect',()=>{netOk=true;onUp();render()});
+ c.on('reconnect',()=>{netMsg='Återansluter…';render()});
+ c.on('offline',()=>{netOk=false;netMsg='Ingen kontakt med servern – försöker igen…';render()});
+ c.on('error',e=>{netMsg='Anslutningsfel: '+(e?.message||e);render()});
+ c.on('message',(t,buf)=>{let m;try{m=JSON.parse(new TextDecoder().decode(buf))}catch{return}onMsg(t,m)});
+ return c;
+}
 function startHost(){
  try{H=JSON.parse(localStorage.getItem('jq_host')||'null')}catch{}
- if(!H||!H.id)H={id:'julquiz-'+rid(6)};if(H.S)S={...S,...H.S};if(H.P)P=H.P;me=null;ready=true;
- if(!window.Peer){toast('Kunde inte ladda anslutningsbiblioteket – kontrollera internet.');render();return}
- const mk=()=>{peer=new Peer(H.id,{debug:0});
-  peer.on('open',()=>{netOk=true;render()});
-  peer.on('connection',c=>{conns.set(c,{pid:null});c.on('data',m=>onMsg(c,m));c.on('close',()=>{conns.delete(c);render()});c.on('error',()=>{conns.delete(c)})});
-  peer.on('disconnected',()=>{netOk=false;render();setTimeout(()=>{try{peer.reconnect()}catch{}},1500)});
-  peer.on('error',e=>{if(e.type==='unavailable-id'){netOk=false;toast('Quizet är redan öppet i en annan flik eller enhet. Stäng den och ladda om.')}else if(e.type==='network'||e.type==='server-error'||e.type==='socket-error'){netOk=false;render();setTimeout(()=>{if(peer.destroyed){mk()}else{try{peer.reconnect()}catch{}}},3000)}})};
- mk();render();
+ if(!H||!H.id)H={id:rid(8)};if(H.S)S={...S,...H.S};if(H.P)P=H.P;BIX=H.b|0;me=null;ready=true;
+ const go=()=>{try{mq?.end(true)}catch{}netT0=Date.now();netMsg='Ansluter till servern…';
+  mq=mkClient(BROKERS[BIX],(t,m)=>onMsg(m),()=>{mq.subscribe(base()+'/up');netMsg='Redo';broadcast()});
+  setTimeout(()=>{if(!netOk&&mq){BIX=(BIX+1)%BROKERS.length;H.b=BIX;toast('Byter till reservservern…');go();lastHtml='';render()}},12000)};
+ go();render();
+ setInterval(()=>{if(view==='host'&&S.phase==='lobby')render()},5000);
 }
 const clean=(v,n)=>String(v??'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,n);
-function onMsg(c,m){
- if(!m||typeof m!=='object')return;const i=conns.get(c);if(!i)return;
- const pid=clean(m.pid,20);if(!pid)return;i.pid=pid;const p=P[pid];const q=Q[S.qi];
- if(m.t==='hello'){sendTo(c);render();return}
+function onMsg(m){
+ if(!m||typeof m!=='object')return;
+ const pid=clean(m.pid,20);if(!/^[a-z0-9]{6,20}$/.test(pid))return;const first=!seen.has(pid);seen.set(pid,Date.now());
+ const p=P[pid];const q=Q[S.qi];
+ if(m.t==='hello'){sendTo(pid);if(first)render();return}
  if(m.t==='join'){const name=clean(m.name,24);if(!name)return;P[pid]={...(p||{answers:{},bets:{},heist:{}}),round:S.round,name,av:AV[m.av]?m.av:'snogubbe',hat:HAT[m.hat]?m.hat:'',joined:p?.joined||Date.now()};changed();return}
  if(!p)return;
  if(m.t==='ans'&&S.phase==='question'&&!S.closed&&m.qi===S.qi&&!p.answers?.[S.qi]){
@@ -413,22 +426,14 @@ function onMsg(c,m){
 }
 // ---- spelare
 function startPlayer(){
- me=ls.get('jq_pid_'+HOSTID);if(!me){me=rid(10);ls.set('jq_pid_'+HOSTID,me)}
- if(!window.Peer){ready=true;toast('Kunde inte ladda anslutningen – kontrollera internet och ladda om.');render();return}
- const mk=()=>{peer=new Peer({debug:0});peer.on('open',connect);
-  peer.on('error',e=>{netOk=false;render();if(e.type==='peer-unavailable')setTimeout(connect,2500);else if(['network','server-error','socket-error'].includes(e.type))setTimeout(()=>{try{peer.destroy()}catch{}mk()},3000)});
-  peer.on('disconnected',()=>{setTimeout(()=>{try{peer.reconnect()}catch{}},1500)})};
- mk();setTimeout(()=>{if(!ready){ready=true;render()}},8000);
+ me=ls.get('jq_pid_'+HOSTID);if(!/^[a-z0-9]{6,20}$/.test(me||'')){me=rid(10);ls.set('jq_pid_'+HOSTID,me)}
+ const b=+(new URLSearchParams(location.search).get('b')||0);netT0=Date.now();netMsg='Ansluter till servern…';
+ mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t!=='st')return;P=m.P||{};gotState=true;ready=true;netOk=true;commit(m.S)},()=>{mq.subscribe(base()+'/down/'+me,()=>hello());netMsg='Ansluten – letar efter tv:n…'});
+ let hc=0;setInterval(()=>{hc++;if(!gotState||hc%5===0)hello();if(!gotState)render()},3000);
+ setTimeout(()=>{ready=true;render()},2500);
 }
-function connect(){
- if(!peer||peer.destroyed)return;try{conn?.close()}catch{}
- const c=conn=peer.connect(HOSTID,{reliable:true});
- c.on('open',()=>{netOk=true;c.send({t:'hello',pid:me});render()});
- c.on('data',m=>{if(m?.t!=='st'||c!==conn)return;P=m.P||{};ready=true;netOk=true;commit(m.S)});
- c.on('close',()=>{if(c!==conn)return;netOk=false;render();setTimeout(connect,2000)});
- c.on('error',()=>{});
-}
-function send(o){if(conn&&conn.open){try{conn.send({...o,pid:me});return true}catch{}}toast('Inte ansluten just nu – försöker igen…');return false}
+function hello(){pub(base()+'/up',{t:'hello',pid:me})}
+function send(o){if(pub(base()+'/up',{...o,pid:me}))return true;toast('Inte ansluten just nu – försöker igen…');return false}
 function commit(n){
  const o=S;S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},...n};
  if(isHost&&S.round!==o.round){P={}}
@@ -570,7 +575,7 @@ function renderHost(){
  if(ph==='lobby'){
   const ids=Object.keys(P).filter(id=>!S.dq?.[id]);
   h=`<div class="lobby"><div><h1>Julquizet ${YEAR}</h1><p style="font-size:22px;font-weight:600;margin:10px 0 0">Ta fram mobilen, scanna koden och skriv ditt namn!</p>
-  <div class="qrbox card"><div id="qr"></div><div><div class="an" style="font-size:28px;color:var(--gold)">Scanna & var med</div><p style="margin:4px 0">Ingen app eller inloggning behövs. Var på samma wifi som tv:n.</p><div class="url">${esc(joinUrl())}</div><p style="margin:6px 0 0;font-weight:700;color:${netOk?'#7ee2a2':'#ff8a8c'}">${netOk?`● Redo – ${[...conns.values()].filter(x=>x.pid).length} mobiler anslutna`:'● Startar anslutningen…'}</p></div></div></div>
+  <div class="qrbox card"><div id="qr"></div><div><div class="an" style="font-size:28px;color:var(--gold)">Scanna & var med</div><p style="margin:4px 0">Ingen app eller inloggning behövs. Var på samma wifi som tv:n.</p><div class="url">${esc(joinUrl())}</div><p style="margin:6px 0 0;font-weight:700;color:${netOk?'#7ee2a2':'#ff8a8c'}">${netOk?`● Redo – ${online()} mobiler anslutna`:'● '+esc(netMsg)}</p></div></div></div>
   <div><div class="an" style="font-size:34px;margin-bottom:12px">${ids.length} ${ids.length===1?'spelare':'spelare'} är med</div><div class="chips">${ids.map(id=>`<span class="chip">${pav(id,62)}${esc(pname(id))}</span>`).join('')||'<span class="muted">Väntar på de första…</span>'}</div></div></div>`;
  }else if(ph==='countdown')h=`<div class="center"><div><div class="an" style="font-size:40px;color:var(--frost)">Första frågan om…</div><div id="cdn" class="big" style="font-size:340px"></div></div></div>`;
  else if(ph==='bet'){const q=Q[S.qi];const chosen=c.ids.filter(id=>P[id].bets?.[S.qi]!==undefined).length,go=c.ids.filter(id=>P[id].bets?.[S.qi]===true).length;
@@ -585,7 +590,7 @@ function renderHost(){
  if(h!==lastHtml){$('main').innerHTML=h;lastHtml=h;if(ph==='lobby')drawQr();if(ph==='thanks')thxStep()}
  renderCtrl();tick();
 }
-function joinUrl(){return location.href.split(/[?#]/)[0]+'?r='+encodeURIComponent(H?.id||'')}
+function joinUrl(){return location.href.split(/[?#]/)[0]+'?r='+encodeURIComponent(H?.id||'')+(BIX?'&b='+BIX:'')}
 function showJoinLink(){const u=joinUrl(),o=$('ovl');o.innerHTML=`<div class="card"><h2 style="font-size:32px;margin-bottom:10px">Testa som spelare</h2><p>Öppna länken i en ny flik, ett annat fönster eller i mobilen:</p><p style="word-break:break-all;font-weight:700"><a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--gold)">${esc(u)}</a></p><p class="muted">${netOk?'Anslutningen är igång ✅':'Anslutningen är inte igång än. Sidan måste ligga på en riktig webbadress (t.ex. GitHub Pages) och ha internet – i förhandsvisningen i Claude fungerar den inte.'}</p><p style="display:flex;gap:8px;justify-content:flex-end"><button class="btn y" type="button" data-act="copylink">Kopiera länk</button><button class="btn" type="button" data-act="closeovl">Stäng</button></p></div>`;o.style.display='grid'}
 function drawQr(){const el=$('qr');if(!el||!window.QRCode)return;el.innerHTML='';const s=250;try{new QRCode(el,{text:joinUrl(),width:s,height:s,colorDark:'#0b2419',colorLight:'#fff8ec',correctLevel:QRCode.CorrectLevel.M})}catch{}}
 function renderCtrl(){
@@ -609,7 +614,7 @@ function renderCtrl(){
 function renderPlayer(){
  pkN=0;let h='';const mine=me&&P[me];const c=calc();const q=Q[S.qi];const ph=S.phase;
  if(!ready)h=`<div class="center" style="min-height:60vh"><h1 style="font-size:40px">Ansluter…</h1></div>`;
- else if(!netOk&&!Object.keys(P).length)h=`<div class="center" style="min-height:60vh"><div><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-size:18px;font-weight:600">Ansluter till quizet… 🎄</p><p class="muted">Kontrollera att tv-sidan är öppen och att du är på samma wifi.</p></div></div>`;
+ else if(!gotState){const wait=Date.now()-netT0>9000;h=`<div class="center" style="min-height:60vh"><div><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-size:18px;font-weight:600">${esc(netMsg)} 🎄</p>${wait?`<p class="muted">${netOk?'Servern svarar men tv:n hörs inte. Kontrollera att quizsidan är öppen på tv:n och att det står "Redo" där. Scanna sedan QR-koden igen.':'Kommer inte fram till servern. Prova att byta mellan wifi och mobildata.'}</p>`:''}</div></div>`}
  else if(!mine){
   h=`<div style="padding-top:2vh;text-align:center"><h1 style="font-size:46px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-weight:600">Skriv ditt namn, välj avatar och huvudbonad! 🎄</p>
   <form id="join" style="margin-top:14px"><div style="margin-bottom:6px">${avSvg(avSel||'snogubbe',hatSel,120)}</div><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" required>
