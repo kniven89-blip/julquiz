@@ -368,7 +368,7 @@ function avSvg(a,h,size=40){const A2=AV[a]||AV.snogubbe,H=HAT[h],[hx,hy,hs]=A2.h
 const pav=(id,size)=>avSvg(P[id]?.av,P[id]?.hat,size);
 
 let pkN=0;
-let avSel=ls.get('quiz_av')||'',hatSel=ls.get('quiz_hat')||'',joinStep=1,joinName=ls.get('quiz_name')||'';
+let avSel='',hatSel='',joinStep=1,joinName=ls.get('quiz_name')||'';
 
 /* ================= LJUD (Web Audio) ================= */
 const A={ctx:null,musicOn:true,fxOn:true,loop:null,want:null};
@@ -684,7 +684,7 @@ function renderPlayer(){
   const back=`<button class="btn ghost" type="button" data-step="${joinStep-1}">← Tillbaka</button>`;
   let body;
   if(joinStep===1)body=`<p style="font-weight:600;font-size:18px">Vad heter du? 🎄</p><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" value="${esc(joinName)}" required>${err}<div class="nav"><span></span><button class="btn g" type="submit">Nästa →</button></div>`;
-  else if(joinStep===2)body=`<div>${avSvg(avSel||'snogubbe',hatSel,130)}</div><p style="font-weight:700;margin:4px 0 0">Hej ${esc(joinName)}! Välj din avatar</p>${err}<div class="avgrid" style="margin-top:12px">${Object.entries(AV).map(([k,a])=>`<button type="button" class="avb ${avSel===k?'sel':''}" data-av="${k}" aria-pressed="${avSel===k}">${avSvg(k,'',60)}<span>${a.n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit" ${AV[avSel]?'':'disabled'}>Nästa →</button></div>`;
+  else if(joinStep===2)body=`<div>${avSel?avSvg(avSel,'',130):`<svg width="130" height="130" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#ffffff14" stroke="#f2c14e" stroke-width="3" stroke-dasharray="8 6"/><text x="50" y="66" font-size="46" font-family="Anton,Impact,sans-serif" fill="#f2c14e" text-anchor="middle">?</text></svg>`}</div><p style="font-weight:700;margin:4px 0 0">Hej ${esc(joinName)}! Välj din avatar</p>${err}<div class="avgrid" style="margin-top:12px">${Object.entries(AV).map(([k,a])=>`<button type="button" class="avb ${avSel===k?'sel':''}" data-av="${k}" aria-pressed="${avSel===k}">${avSvg(k,'',60)}<span>${a.n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit" ${AV[avSel]?'':'disabled'}>Nästa →</button></div>`;
   else body=`<div>${avSvg(avSel,hatSel,130)}</div><p style="font-weight:700;margin:4px 0 0">Välj huvudbonad (valfritt)</p>${err}<div class="avgrid" style="margin-top:12px">${[['','Ingen'],...Object.entries(HAT).map(([k,h])=>[k,h.n])].map(([k,n])=>`<button type="button" class="avb ${hatSel===k?'sel':''}" data-hat="${k}" aria-pressed="${hatSel===k}">${avSvg(avSel,k,60)}<span>${n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit">Kör! 🎄</button></div>`;
   h=`<div style="padding-top:1vh;text-align:center"><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1>${dots}<form id="join">${body}</form></div>`;
  }else{
@@ -757,8 +757,8 @@ document.addEventListener('click',async e=>{
  if(t.id==='viewbtn'){view=view==='host'?'player':'host';lastHtml='';if(view==='player')stopLoop();else if(A.ctx&&S.phase==='lobby')playLoop('lobby');render();return}
  if(t.dataset.zoom!==undefined&&view==='player'){const z=$('zoom');z.innerHTML='';const im=new Image();im.src=t.src;im.alt=t.alt;z.append(im);z.style.display='grid';return}
  if(t.dataset.step!==undefined){joinStep=+t.dataset.step||1;joinErr='';lastHtml='';render();scrollTo(0,0);return}
- if(t.dataset.av!==undefined){avSel=t.dataset.av;ls.set('quiz_av',avSel);joinErr='';render();return}
- if(t.dataset.hat!==undefined){hatSel=t.dataset.hat;ls.set('quiz_hat',hatSel);render();return}
+ if(t.dataset.av!==undefined){if(avSel!==t.dataset.av)hatSel='';avSel=t.dataset.av;joinErr='';render();return}
+ if(t.dataset.hat!==undefined){hatSel=t.dataset.hat;render();return}
  if(t.dataset.dq){toggleDq(t.dataset.dq);return}
  const act=t.dataset.act;
  if(act){if(!A.ctx){aInit();try{await A.ctx.resume()}catch{}}
