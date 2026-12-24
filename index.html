@@ -182,6 +182,13 @@ body.player .robber{display:none}
 .pimg{width:100%;border-radius:12px;border:2px solid var(--gold);display:block}
 .ptl{height:8px;background:rgba(255,255,255,.15);border-radius:8px;overflow:hidden;margin-bottom:10px}.ptl i{display:block;height:100%;background:var(--gold);width:100%}
 .lab{font:15px Anton;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);margin:16px 0 8px;text-align:left}
+.steps{display:flex;align-items:center;justify-content:center;gap:6px;margin:10px 0 16px;font-size:13px;font-weight:700;opacity:.95}
+.steps span{display:flex;align-items:center;gap:5px;opacity:.5}.steps span.on,.steps span.done{opacity:1}
+.steps b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.15);font-size:13px}
+.steps .on b{background:var(--gold);color:#2a1a00}.steps .done b{background:var(--green)}
+.steps i{width:16px;height:2px;background:rgba(255,255,255,.3)}
+.nav{display:flex;justify-content:space-between;gap:10px;margin-top:16px}.nav .btn{flex:1;font-size:19px}
+.nav.sticky{position:sticky;bottom:0;padding:10px 0;background:linear-gradient(transparent,#0b2419 30%)}
 .avgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .avb{background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:14px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:700;min-height:44px}
 .avb.sel{border-color:var(--gold);background:rgba(242,193,78,.2)}
@@ -320,6 +327,12 @@ const HAT={
  nisseluva:{n:'Nisseluva',d:`<path d="M54 88 Q52 32 104 20 Q142 15 151 42 Q156 62 147 88Z" fill="url(#jNisse)"/><path d="M106 20 Q62 8 34 38 Q24 54 32 64 Q44 44 70 36 Q90 30 112 34Z" fill="url(#jNisse)"/><path d="M60 58 l8 -8 8 8 8 -8 8 8 8 -8 8 8 8 -8 8 8 8 -8 8 8" stroke="#fff8ec" stroke-width="4" fill="none" stroke-linejoin="round"/><path d="M68 40 l5 -4 5 4 5 -4 5 4" stroke="#fff8ec" stroke-width="3" fill="none"/><path d="M70 46 Q74 30 96 24" stroke="#ff8080" stroke-width="4" fill="none" stroke-linecap="round" opacity=".5"/><rect x="48" y="72" width="104" height="24" rx="10" fill="#6a0c14"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<path d="M${57+i*9.6} 75 v18" stroke="#9a2028" stroke-width="4" stroke-linecap="round"/>`).join('')}${FUZZ(30,64,14)}`},
  renhorn:{n:'Renhorn',d:(()=>{const a=`<path d="M70 80 C62 60 56 44 42 26"/><path d="M61 56 C48 54 38 47 30 36"/><path d="M53 41 C57 30 60 22 57 11"/><path d="M45 31 C38 27 33 21 31 13"/>`;const ant=`<g fill="none" stroke-linecap="round"><g stroke="#4a2c12" stroke-width="13">${a}</g><g stroke="#a8743f" stroke-width="8">${a}</g><g stroke="#e0b07a" stroke-width="2.6" opacity=".8">${a}</g></g>`;return`<path d="M50 94 Q100 58 150 94" stroke="#3b230e" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M52 92 Q100 60 148 92" stroke="#7a4e28" stroke-width="4" fill="none" stroke-linecap="round"/>${ant}<g transform="translate(200 0) scale(-1 1)">${ant}</g>${BALL(100,70,7,'#f2c14e')}<path d="M93 64 q7 -6 14 0" stroke="#d62f33" stroke-width="4" fill="none" stroke-linecap="round"/>`})()},
  diadem:{n:'Lussediadem',d:`<path d="M48 94 Q100 60 152 94" stroke="#9a6a14" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M48 93 Q100 59 152 93" stroke="#f2c14e" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M52 89 Q100 57 148 89" stroke="#fff1b4" stroke-width="1.8" fill="none" stroke-linecap="round"/>${[[56,84,-40],[78,72,-20],[122,72,20],[144,84,40]].map(([x,y,r])=>`<ellipse cx="${x}" cy="${y}" rx="8" ry="3.6" fill="#2f8a4b" transform="rotate(${r} ${x} ${y})"/><circle cx="${x+4}" cy="${y+3}" r="3" fill="#d62f33"/>`).join('')}${BUN(64,78,-28,.9)}${BUN(100,64,0,1)}${BUN(136,78,28,.9)}`},
+ krona:{n:'Glitterkrona',d:`<path d="M52 94 L46 40 L72 62 L86 28 L100 56 L114 28 L128 62 L154 40 L148 94Z" fill="url(#jGold)" stroke="#a5741b" stroke-width="2.5" stroke-linejoin="round"/><rect x="50" y="78" width="100" height="16" rx="4" fill="#c99a2e" stroke="#a5741b" stroke-width="2"/>${BALL(46,40,6,'#f2c14e')}${BALL(86,28,6,'#f2c14e')}${BALL(114,28,6,'#f2c14e')}${BALL(154,40,6,'#f2c14e')}${BALL(72,86,5,'#e0262f')}${BALL(100,86,6,'#2f9e5b')}${BALL(128,86,5,'#3a7bd5')}<path d="M64 74 L62 52 M100 70 L100 50" stroke="#fff6c8" stroke-width="3" stroke-linecap="round" opacity=".7"/>`},
+ toppluva:{n:'Stickad mössa',d:`<path d="M54 90 Q50 30 100 28 Q150 30 146 90Z" fill="url(#jBowl)"/><path d="M62 52 l8 -8 8 8 8 -8 8 8 8 -8 8 8 8 -8 8 8 8 -8 8 8" stroke="#fff" stroke-width="4" fill="none" stroke-linejoin="round"/>${[70,86,100,114,130].map(x=>`<circle cx="${x}" cy="64" r="2.6" fill="#fff"/>`).join('')}<path d="M66 72 Q66 46 88 34" stroke="#bcd6ff" stroke-width="4" fill="none" stroke-linecap="round" opacity=".6"/><rect x="48" y="74" width="104" height="24" rx="10" fill="#1d4486"/>${[0,1,2,3,4,5,6,7,8,9].map(i=>`<path d="M${57+i*9.6} 77 v18" stroke="#3b6cc0" stroke-width="4" stroke-linecap="round"/>`).join('')}${FUZZ(100,22,16)}`},
+ rosett:{n:'Julrosett',d:`<path d="M100 72 C72 28 30 40 42 70 C50 90 84 84 100 72Z M100 72 C128 28 170 40 158 70 C150 90 116 84 100 72Z" fill="url(#jGift)" stroke="#7d0d14" stroke-width="2"/><path d="M100 72 C80 48 56 48 54 62 M100 72 C120 48 144 48 146 62" stroke="#7d0d14" stroke-width="2.5" fill="none" opacity=".6"/><path d="M50 56 Q60 44 76 46" stroke="#ff9a9c" stroke-width="4" fill="none" stroke-linecap="round" opacity=".7"/><ellipse cx="100" cy="72" rx="13" ry="12" fill="url(#jGiftLid)" stroke="#7d0d14" stroke-width="2"/><ellipse cx="96" cy="68" rx="4" ry="3" fill="#fff" opacity=".5"/>`},
+ kockmossa:{n:'Kockmössa',d:`<circle cx="74" cy="48" r="25" fill="url(#jFur)"/><circle cx="126" cy="48" r="25" fill="url(#jFur)"/><circle cx="100" cy="36" r="30" fill="url(#jFur)"/><rect x="58" y="62" width="84" height="32" rx="6" fill="url(#jFur)" stroke="#c9d5e1" stroke-width="2"/><path d="M76 66 v24 M100 66 v24 M124 66 v24" stroke="#c9d5e1" stroke-width="2"/><ellipse cx="66" cy="76" rx="9" ry="4.5" fill="#2f9e5b" transform="rotate(-25 66 76)"/><ellipse cx="78" cy="74" rx="9" ry="4.5" fill="#24804a" transform="rotate(25 78 74)"/>${BALL(71,80,3.5,'#e0262f')}${BALL(77,82,3.5,'#e0262f')}`},
+ mistel:{n:'Misteldiadem',d:`<path d="M48 94 Q100 60 152 94" stroke="#1d5a30" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M50 92 Q100 60 150 92" stroke="#3a9a58" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M100 72 q-8 -6 0 -12 q8 -6 0 -12 q-8 -6 0 -12 q8 -6 0 -10" stroke="#c9a23a" stroke-width="3" fill="none" stroke-linecap="round"/>${[[-30],[30],[-70],[70]].map(([r])=>`<ellipse cx="100" cy="10" rx="7" ry="17" fill="${Math.abs(r)>40?'#6fb04f':'#8fc66a'}" transform="rotate(${r} 100 26)"/>`).join('')}${[[94,24],[104,22],[99,30],[108,30]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="4.2" fill="#fffdf2" stroke="#d6cfb4"/>`).join('')}<path d="M86 30 Q100 40 114 30 L108 44 L100 36 L92 44Z" fill="#d62f33"/>`},
+ oronmuffar:{n:'Öronmuffar',d:`<path d="M50 104 Q46 38 100 36 Q154 38 150 104" stroke="#8c131d" stroke-width="11" fill="none" stroke-linecap="round"/><path d="M52 100 Q50 42 100 40 Q150 42 148 100" stroke="#e8434a" stroke-width="5" fill="none" stroke-linecap="round"/>${FUZZ(48,114,20)}${FUZZ(152,114,20)}`},
  hogatt:{n:'Svart hög hatt',d:`<path d="M64 22 Q66 14 100 14 Q134 14 136 22 L131 80 Q100 86 69 80Z" fill="url(#jTop)"/><ellipse cx="100" cy="19" rx="36" ry="7" fill="#353535"/><path d="M68 60 Q100 66 132 60 L131 78 Q100 84 69 78Z" fill="#c8232c"/><path d="M68 62 Q100 68 132 62" stroke="#ff7a7e" stroke-width="2" fill="none"/><ellipse cx="100" cy="85" rx="58" ry="11" fill="#141414"/><path d="M44 84 Q100 74 156 84" stroke="#444" stroke-width="2.5" fill="none"/><rect x="80" y="22" width="7" height="54" rx="3" fill="#fff" opacity=".12"/><ellipse cx="122" cy="66" rx="10" ry="4.5" fill="#2f9e5b" transform="rotate(-25 122 66)"/><ellipse cx="134" cy="64" rx="10" ry="4.5" fill="#24804a" transform="rotate(25 134 64)"/>${BALL(126,70,4,'#e0262f')}${BALL(132,72,4,'#e0262f')}`}
 };
 const hatD=h=>typeof HAT[h]?.d==='function'?HAT[h].d():HAT[h]?.d||'';
@@ -355,7 +368,7 @@ function avSvg(a,h,size=40){const A2=AV[a]||AV.snogubbe,H=HAT[h],[hx,hy,hs]=A2.h
 const pav=(id,size)=>avSvg(P[id]?.av,P[id]?.hat,size);
 
 let pkN=0;
-let avSel=ls.get('quiz_av')||'',hatSel=ls.get('quiz_hat')||'';
+let avSel=ls.get('quiz_av')||'',hatSel=ls.get('quiz_hat')||'',joinStep=1,joinName=ls.get('quiz_name')||'';
 
 /* ================= LJUD (Web Audio) ================= */
 const A={ctx:null,musicOn:true,fxOn:true,loop:null,want:null};
@@ -666,11 +679,14 @@ function renderPlayer(){
  if(!ready)h=`<div class="center" style="min-height:60vh"><h1 style="font-size:40px">Ansluter…</h1></div>`;
  else if(!gotState){const wait=Date.now()-netT0>9000;h=`<div class="center" style="min-height:60vh"><div><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-size:18px;font-weight:600">${esc(netMsg)} 🎄</p>${wait?`<p class="muted">${netOk?'Servern svarar men tv:n hörs inte. Kontrollera att quizsidan är öppen på tv:n och att det står "Redo" där. Scanna sedan QR-koden igen.':'Kommer inte fram till servern. Prova att byta mellan wifi och mobildata.'}</p>`:''}</div></div>`}
  else if(!mine){
-  h=`<div style="padding-top:2vh;text-align:center"><h1 style="font-size:46px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-weight:600">Skriv ditt namn, välj avatar och huvudbonad! 🎄</p>
-  <form id="join" style="margin-top:14px"><div style="margin-bottom:6px">${avSvg(avSel||'snogubbe',hatSel,120)}</div><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" required>
-  <div class="lab">Välj avatar</div><div class="avgrid">${Object.entries(AV).map(([k,a])=>`<button type="button" class="avb ${avSel===k?'sel':''}" data-av="${k}" aria-pressed="${avSel===k}">${avSvg(k,hatSel,60)}<span>${a.n}</span></button>`).join('')}</div>
-  <div class="lab">Huvudbonad (valfritt)</div><div class="avgrid">${[['','Ingen'],...Object.entries(HAT).map(([k,h])=>[k,h.n])].map(([k,n])=>`<button type="button" class="avb ${hatSel===k?'sel':''}" data-hat="${k}" aria-pressed="${hatSel===k}">${avSvg(avSel||'snogubbe',k,52)}<span>${n}</span></button>`).join('')}</div>
-  ${joinErr?`<p style="color:#ff8a8c;font-weight:700">${esc(joinErr)}</p>`:''}<button class="btn g" type="submit" style="width:100%;margin-top:16px;font-size:20px">Kör! 🎄</button></form></div>`;
+  const steps=['Namn','Avatar','Huvudbonad'];const dots=`<div class="steps">${steps.map((t,i)=>`<span class="${i+1===joinStep?'on':i+1<joinStep?'done':''}"><b>${i+1<joinStep?'✓':i+1}</b>${t}</span>`).join('<i></i>')}</div>`;
+  const err=joinErr?`<p style="color:#ff8a8c;font-weight:700">${esc(joinErr)}</p>`:'';
+  const back=`<button class="btn ghost" type="button" data-step="${joinStep-1}">← Tillbaka</button>`;
+  let body;
+  if(joinStep===1)body=`<p style="font-weight:600;font-size:18px">Vad heter du? 🎄</p><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" value="${esc(joinName)}" required>${err}<div class="nav"><span></span><button class="btn g" type="submit">Nästa →</button></div>`;
+  else if(joinStep===2)body=`<div>${avSvg(avSel||'snogubbe',hatSel,130)}</div><p style="font-weight:700;margin:4px 0 0">Hej ${esc(joinName)}! Välj din avatar</p>${err}<div class="avgrid" style="margin-top:12px">${Object.entries(AV).map(([k,a])=>`<button type="button" class="avb ${avSel===k?'sel':''}" data-av="${k}" aria-pressed="${avSel===k}">${avSvg(k,'',60)}<span>${a.n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit" ${AV[avSel]?'':'disabled'}>Nästa →</button></div>`;
+  else body=`<div>${avSvg(avSel,hatSel,130)}</div><p style="font-weight:700;margin:4px 0 0">Välj huvudbonad (valfritt)</p>${err}<div class="avgrid" style="margin-top:12px">${[['','Ingen'],...Object.entries(HAT).map(([k,h])=>[k,h.n])].map(([k,n])=>`<button type="button" class="avb ${hatSel===k?'sel':''}" data-hat="${k}" aria-pressed="${hatSel===k}">${avSvg(avSel,k,60)}<span>${n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit">Kör! 🎄</button></div>`;
+  h=`<div style="padding-top:1vh;text-align:center"><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1>${dots}<form id="join">${body}</form></div>`;
  }else{
   const tot=c.tot[me]??0,dq=S.dq?.[me];
   const top=`<div class="ph" style="align-items:center"><span>${pav(me,30)} ${esc(mine.name)}${dq?' · diskad':''}</span><span>${nf(tot)} p</span></div>`;
@@ -734,12 +750,13 @@ function render(){
 
 /* ================= HÄNDELSER ================= */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-zoom],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
+ const t=e.target.closest('[data-step],[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-zoom],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
  if(t.id==='zoom'){t.style.display='none';return}
  if(t.id==='ovl'&&e.target===t){t.style.display='none';return}
  if(t.id==='sound'){aInit();try{await A.ctx.resume()}catch{}render();if(S.phase==='lobby')playLoop('lobby');else if(S.phase==='bye')playLoop('calm');else if(S.phase==='question'&&!S.closed)playLoop('stress');return}
  if(t.id==='viewbtn'){view=view==='host'?'player':'host';lastHtml='';if(view==='player')stopLoop();else if(A.ctx&&S.phase==='lobby')playLoop('lobby');render();return}
  if(t.dataset.zoom!==undefined&&view==='player'){const z=$('zoom');z.innerHTML='';const im=new Image();im.src=t.src;im.alt=t.alt;z.append(im);z.style.display='grid';return}
+ if(t.dataset.step!==undefined){joinStep=+t.dataset.step||1;joinErr='';lastHtml='';render();scrollTo(0,0);return}
  if(t.dataset.av!==undefined){avSel=t.dataset.av;ls.set('quiz_av',avSel);joinErr='';render();return}
  if(t.dataset.hat!==undefined){hatSel=t.dataset.hat;ls.set('quiz_hat',hatSel);render();return}
  if(t.dataset.dq){toggleDq(t.dataset.dq);return}
@@ -773,7 +790,9 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();if(isHost||!me)return;if(!A.ctx){aInit();try{A.ctx.resume()}catch{}}
- if(e.target.id==='join'){const n=$('nm').value.trim().slice(0,24);if(!n)return;if(!AV[avSel]){joinErr='Välj en avatar först 🎅';lastHtml='';render();return}joinErr='';
+ if(e.target.id==='join'){if(joinStep===1){const v=$('nm').value.trim().slice(0,24);if(!v)return;joinName=v;ls.set('quiz_name',v);joinStep=2;joinErr='';lastHtml='';render();scrollTo(0,0);return}
+  if(joinStep===2){if(!AV[avSel]){joinErr='Välj en avatar först 🎅';lastHtml='';render();return}joinStep=3;joinErr='';lastHtml='';render();scrollTo(0,0);return}
+  const n=joinName;if(!n){joinStep=1;lastHtml='';render();return}joinErr='';
   if(send({t:'join',name:n,av:avSel,hat:HAT[hatSel]?hatSel:''})){ls.set('quiz_name',n);P[me]={round:S.round,name:n,av:avSel,hat:hatSel,answers:{},bets:{},heist:{}};lastHtml='';render()}}
  if(e.target.id==='numf'){const v=$('num').value.trim().replace(',','.');if(v===''||!isFinite(+v))return;if(S.closed||P[me]?.answers?.[S.qi])return;
   if(send({t:'ans',qi:S.qi,c:+v})){P[me].answers={...P[me].answers,[S.qi]:{c:+v,ms:0}};render()}}
