@@ -459,11 +459,11 @@ let H=null,BIX=0;const seen=new Map();
 const base=()=>'julquiz2026/'+(isHost?H.id:HOSTID);
 function keyOf(q){return typeof q.a==='string'?L.indexOf(q.a.toUpperCase()):q.a}
 function setS(patch){commit({...S,...patch});changed()}
-function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,S,P}))}catch{}clearTimeout(changed._t);changed._t=setTimeout(broadcast,60)}
-function pubP(pid){const rv=S.revealed||{},o={};for(const[id,p]of Object.entries(P)){const own=id===pid;const f=x=>{const r={};for(const k in x||{})if(own||k in rv)r[k]=x[k];return r};o[id]={name:p.name,av:p.av,hat:p.hat,round:p.round,answers:f(p.answers),bets:f(p.bets),heist:p.heist||{}}}return o}
-function pub(topic,obj,retain=false){if(!mq||!mq.connected)return false;try{mq.publish(topic,JSON.stringify(obj),{qos:0,retain});return true}catch{return false}}
-function sendTo(pid){pub(base()+'/down/'+pid,{t:'st',S,P:pubP(pid),me:pid})}
-function broadcast(){const now=Date.now();for(const[pid,t]of seen)if(now-t<120000||P[pid])sendTo(pid);render()}
+let lastB=0;function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,S,P}))}catch{}render();if(changed._t)return;const w=Math.max(0,350-(Date.now()-lastB));changed._t=setTimeout(()=>{changed._t=null;broadcast()},w)}
+function pubAll(){const rv=S.revealed||{},o={};for(const[id,p]of Object.entries(P)){const an={};for(const k in p.answers||{})an[k]=k in rv?p.answers[k]:{done:1};o[id]={name:p.name,av:p.av,hat:p.hat,round:p.round,answers:an,bets:p.bets||{},heist:p.heist||{}}}return o}
+function pub(topic,obj,retain=false,qos=0){if(!mq||!mq.connected)return false;try{mq.publish(topic,JSON.stringify(obj),{qos,retain});return true}catch{return false}}
+function broadcast(){lastB=Date.now();pub(base()+'/state',{t:'st',S,P:pubAll(),ts:lastB},true,0);render()}
+setInterval(()=>{if(isHost&&mq?.connected&&Date.now()-lastB>(active()?1500:4000))broadcast()},500);
 const online=()=>[...seen.values()].filter(t=>Date.now()-t<30000).length;
 function mkClient(url,onMsg,onUp){
  if(!window.mqtt){netMsg='Kunde inte ladda anslutningen – kontrollera internet och ladda om.';ready=true;render();return null}
@@ -489,14 +489,17 @@ function onMsg(m){
  if(!m||typeof m!=='object')return;
  const pid=clean(m.pid,20);if(!/^[a-z0-9]{6,20}$/.test(pid))return;const first=!seen.has(pid);seen.set(pid,Date.now());
  const p=P[pid];const q=Q[S.qi];
- if(m.t==='hello'){sendTo(pid);if(first)render();return}
+ if(m.t==='hello'){if(first){render();broadcast()}return}
  if(m.t==='join'){const name=clean(m.name,24);if(!name)return;P[pid]={...(p||{answers:{},bets:{},heist:{}}),round:S.round,name,av:AV[m.av]?m.av:'snogubbe',hat:HAT[m.hat]?m.hat:'',joined:p?.joined||Date.now()};changed();return}
  if(!p)return;
- if(m.t==='ans'&&S.phase==='question'&&!S.closed&&m.qi===S.qi&&!p.answers?.[S.qi]){
-  const ms=Date.now()-S.t0;if(ms>LIM(q)+800)return;let cv;
+ if(m.t==='ans'&&m.qi===S.qi&&(S.phase==='question'||S.phase==='bet')&&!(S.qi in (S.revealed||{}))){
+  if(p.answers?.[S.qi]){changed();return}
+  const lim=LIM(q),hostMs=Date.now()-S.t0;if(S.closed&&Date.now()-(S.closedAt||0)>4000)return;
+  let ms=+m.ms;if(!isFinite(ms)||ms<0||ms>hostMs+1000)ms=Math.min(hostMs,lim);ms=Math.min(ms,lim);let cv;
   if(q.type==='closest'){cv=+m.c;if(!isFinite(cv))return}else{cv=m.c|0;if(cv<0||cv>=q.opts.length)return}
   p.answers={...p.answers,[S.qi]:{c:cv,ms}};changed();return}
  if(m.t==='bet'&&S.phase==='bet'&&m.qi===S.qi){p.bets={...p.bets,[S.qi]:!!m.go};changed();return}
+ if(m.t==='bet'){changed();return}
  if(m.t==='heist'&&S.phase==='heist'&&m.qi===S.qi&&!p.heist?.[S.qi]){const r=calc().rob[S.qi];if(r?.robber!==pid)return;
   const h=m.kind==='mercy'?{kind:'mercy'}:{target:clean(m.target,20),kind:m.kind==='all'?'all':'500'};if(h.kind!=='mercy'&&!(h.target in P))return;
   p.heist={...p.heist,[S.qi]:h};changed();SFX.cash();return}
@@ -505,12 +508,22 @@ function onMsg(m){
 function startPlayer(){
  me=ls.get('jq_pid_'+HOSTID);if(!/^[a-z0-9]{6,20}$/.test(me||'')){me=rid(10);ls.set('jq_pid_'+HOSTID,me)}
  const b=+(new URLSearchParams(location.search).get('b')||0);netT0=Date.now();netMsg='Ansluter till servern…';
- mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t!=='st')return;P=m.P||{};gotState=true;ready=true;netOk=true;commit(m.S)},()=>{mq.subscribe(base()+'/down/'+me,()=>hello());netMsg='Ansluten – letar efter tv:n…'});
+ mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t!=='st')return;if(m.ts&&m.ts<lastTs)return;lastTs=m.ts||0;P=m.P||{};lastRound=m.S?.round||1;srvHasMe=!!P[me];if(!P[me]&&localMe&&pend.some(x=>x.o.t==='join'))P[me]=JSON.parse(JSON.stringify(localMe));mergeMine();gotState=true;ready=true;netOk=true;commit(m.S);flush()},()=>{mq.subscribe(base()+'/state',()=>hello());netMsg='Ansluten – letar efter tv:n…'});
  let hc=0;setInterval(()=>{hc++;if(!gotState||hc%5===0)hello();if(!gotState)render()},3000);
  setTimeout(()=>{ready=true;render()},2500);
 }
+let lastTs=0,pend=[],srvHasMe=false,localMe=null;const mineKey=()=>'jq_mine_'+HOSTID;
+function loadMine(){try{return JSON.parse(localStorage.getItem(mineKey())||'{}')}catch{return{}}}
+function saveMine(o){try{localStorage.setItem(mineKey(),JSON.stringify(o))}catch{}}
+function m_round(){return lastRound}
+let lastRound=1;
+function mergeMine(){const p=P[me];if(!p)return;const mine=loadMine();if(mine.round!==(m_round()))return;for(const k in mine.a||{})if(!p.answers?.[k]||p.answers[k].done)p.answers={...p.answers,[k]:{...mine.a[k],done:p.answers?.[k]?1:0}};for(const k in mine.b||{})if(p.bets?.[k]===undefined)p.bets={...p.bets,[k]:mine.b[k]}}
+function confirmed(o){const p=P[me];if(!p)return false;if(o.t==='join')return srvHasMe;if(o.t==='ans')return !!p.answers?.[o.qi]?.done||(o.qi in (S.revealed||{}));if(o.t==='bet')return p.bets?.[o.qi]===o.go;if(o.t==='heist')return !!p.heist?.[o.qi];return true}
+function flush(){pend=pend.filter(x=>!confirmed(x.o)&&x.n<15)}
+setInterval(()=>{if(isHost)return;flush();for(const x of pend){if(pub(base()+'/up',{...x.o,pid:me},false,1))x.n++}},1500);
 function hello(){pub(base()+'/up',{t:'hello',pid:me})}
-function send(o){if(pub(base()+'/up',{...o,pid:me}))return true;toast('Inte ansluten just nu – försöker igen…');return false}
+function send(o){if(o.t==='ans'||o.t==='bet'){const m=loadMine();if(m.round!==S.round){m.round=S.round;m.a={};m.b={}}if(o.t==='ans')m.a={...m.a,[o.qi]:{c:o.c,ms:o.ms}};else m.b={...m.b,[o.qi]:o.go};saveMine(m)}
+ pend=pend.filter(x=>!(x.o.t===o.t&&x.o.qi===o.qi));pend.push({o,n:0});const ok=pub(base()+'/up',{...o,pid:me},false,1);if(!ok)toast('Svaret sparas och skickas så fort kontakten är tillbaka…');return true}
 function commit(n){
  const o=S;S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},...n};
  if(isHost&&S.round!==o.round){P={}}
@@ -550,7 +563,7 @@ function startQ(){setS({phase:'question',closed:false,closedBy:null,t0:Date.now(
 function reveal(){
  const q=Q[S.qi];const key=q.type==='final'?-1:keyOf(q);
  if(key==null||key===''||(typeof key==='number'&&isNaN(key))||(q.type!=='closest'&&q.type!=='final'&&key<0)){toast('Facit (a) saknas för fråga '+(S.qi+1)+'.');return}
- setS({phase:'reveal',closed:true,closedBy:S.closedBy||'host',revealed:{...S.revealed,[S.qi]:key}});
+ setS({phase:'reveal',closed:true,closedAt:S.closedAt||Date.now(),closedBy:S.closedBy||'host',revealed:{...S.revealed,[S.qi]:key}});
 }
 function next(){if(S.qi+1<Q.length)goQ(S.qi+1);else setS({phase:'end',podium:0})}
 let confirmNew=0;
@@ -579,7 +592,7 @@ function tick(){
   if(view==='host'&&!S.closed){
    if(sec!==lastSec){lastSec=sec;if(sec<=5&&sec>0)SFX.tick(true)}
    const c=calc();const all=c.ids.length>0&&c.ids.every(id=>P[id].answers?.[S.qi]);
-   if(!autoBusy&&(rem<=0||all)){autoBusy=true;setS({closed:true,closedBy:rem<=0?'time':'all'});setTimeout(()=>autoBusy=false,800)}
+   if(!autoBusy&&((Date.now()-S.t0>=lim+1500)||all)){autoBusy=true;setS({closed:true,closedAt:Date.now(),closedBy:all?'all':'time'});setTimeout(()=>autoBusy=false,800)}
   }
   if(view==='player'&&rem<=0&&!S.closed&&lastHtml.includes('data-ans')){lastHtml='';render()}
  }
@@ -782,7 +795,7 @@ document.addEventListener('click',async e=>{
   return}
  if(isHost||!me)return;if(!A.ctx){aInit();try{A.ctx.resume()}catch{}}
  if(t.dataset.a!==undefined){if(P[me]?.answers?.[S.qi]||S.phase!=='question'||S.closed)return;
-  if(send({t:'ans',qi:S.qi,c:+t.dataset.a})){P[me].answers={...P[me].answers,[S.qi]:{c:+t.dataset.a,ms:0}};render()}return}
+  if(send({t:'ans',qi:S.qi,c:+t.dataset.a,ms:Date.now()-qStartLocal()})){P[me].answers={...P[me].answers,[S.qi]:{c:+t.dataset.a,ms:0}};render()}return}
  if(t.dataset.bet!==undefined){if(S.phase!=='bet')return;const go=t.dataset.bet==='1';if(send({t:'bet',qi:S.qi,go})){P[me].bets={...P[me].bets,[S.qi]:go};render()}return}
  if(t.dataset.tg){heistTarget=t.dataset.tg;render();return}
  if(t.dataset.rob){const k=t.dataset.rob;if(k!=='mercy'&&!heistTarget)return;
@@ -793,9 +806,9 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='join'){if(joinStep===1){const v=$('nm').value.trim().slice(0,24);if(!v)return;joinName=v;ls.set('quiz_name',v);joinStep=2;joinErr='';lastHtml='';render();scrollTo(0,0);return}
   if(joinStep===2){if(!AV[avSel]){joinErr='Välj en avatar först 🎅';lastHtml='';render();return}joinStep=3;joinErr='';lastHtml='';render();scrollTo(0,0);return}
   const n=joinName;if(!n){joinStep=1;lastHtml='';render();return}joinErr='';
-  if(send({t:'join',name:n,av:avSel,hat:HAT[hatSel]?hatSel:''})){ls.set('quiz_name',n);P[me]={round:S.round,name:n,av:avSel,hat:hatSel,answers:{},bets:{},heist:{}};lastHtml='';render()}}
+  if(send({t:'join',name:n,av:avSel,hat:HAT[hatSel]?hatSel:''})){ls.set('quiz_name',n);P[me]={round:S.round,name:n,av:avSel,hat:hatSel,answers:{},bets:{},heist:{}};localMe=P[me];lastHtml='';render()}}
  if(e.target.id==='numf'){const v=$('num').value.trim().replace(',','.');if(v===''||!isFinite(+v))return;if(S.closed||P[me]?.answers?.[S.qi])return;
-  if(send({t:'ans',qi:S.qi,c:+v})){P[me].answers={...P[me].answers,[S.qi]:{c:+v,ms:0}};render()}}
+  if(send({t:'ans',qi:S.qi,c:+v,ms:Date.now()-qStartLocal()})){P[me].answers={...P[me].answers,[S.qi]:{c:+v,ms:0}};render()}}
 });
 addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,300));
 
