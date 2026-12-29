@@ -96,6 +96,29 @@ body.host #ctrl{display:flex}
 @keyframes peek{0%,60%,100%{transform:translateX(40px) rotate(-8deg)}70%,90%{transform:translateX(-10px) rotate(-14deg)}}
 body.player .robber{display:none}
 </style>
+<style>
+#maker{position:fixed;inset:0;z-index:40;display:none;overflow-y:auto;background:#071a11;padding:16px 16px 0;-webkit-overflow-scrolling:touch}
+#maker .in{max-width:760px;margin:0 auto;padding-bottom:16px;display:grid;gap:14px}
+#maker h2{font-size:34px;color:var(--gold)}#maker h3{font-size:22px;margin-bottom:6px}
+#maker .card{padding:16px}#maker p{margin:0 0 10px}
+#maker .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#maker .tag{background:#ffffff14;border:2px solid transparent;border-radius:30px;padding:8px 14px;font-weight:700;min-height:44px}
+#maker .tag[aria-pressed=true]{border-color:var(--gold);background:#f2c14e33}
+#maker label{display:grid;gap:4px;font-size:14px;font-weight:700}
+#maker .chk{display:flex;gap:12px;align-items:center;font-size:17px}#maker .chk input{width:26px;height:26px;accent-color:var(--gold);flex:none}
+#maker input[type=text],#maker input[type=number],#maker textarea,#maker select{width:100%;font:600 16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #f2c14e88;background:#0b2419;color:var(--ink);min-height:44px}
+#maker textarea{min-height:110px;resize:vertical}
+#maker details{background:#ffffff0d;border:1px solid #f2c14e55;border-radius:12px}
+#maker summary{padding:12px 14px;font-weight:700;cursor:pointer}
+#maker .ed{display:grid;gap:10px;padding:0 14px 14px}
+#maker .op{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:center}
+#maker .op button{min-height:44px;border-radius:10px;background:#ffffff14;font-weight:800}#maker .op button[aria-pressed=true]{background:var(--green)}
+#mmsg{white-space:pre-line;font-weight:700;color:#ffb3b4}#mmsg:empty{display:none}#mmsg.ok{color:#7ee2a2}
+#maker .bar{position:sticky;bottom:0;background:#071a11;padding:10px 0;display:flex;gap:8px;flex-wrap:wrap}
+.chip.away{opacity:.45}
+.prow{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.08);padding:8px 12px;border-radius:10px;font-weight:700}.prow>span{flex:1}.prow .btn{padding:8px 12px}
+</style>
+<div id="maker" role="dialog" aria-label="Nytt quiz"></div>
 <div id="zoom"></div>
 
 <style>
@@ -221,29 +244,7 @@ function gifts(n,v){let r=v*7919;const rnd=()=>(r=(r*16807)%2147483647)/21474836
 // Ritad korsflagga till bildfrågan: bredd, höjd, korsets läge, bottenfärg, korsfärg
 function flag(w,h,k,bg,cr){return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w*30}" height="${h*30}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="${bg}"/><path d="M${k} 0h4v${h}h-4zM0 ${k}h${w}v4H0z" fill="#fff"/><path d="M${k+1} 0h2v${h}h-2zM0 ${k+1}h${w}v2H0z" fill="${cr}"/></svg>`)}
 
-/* Frågorna. type: mc | closest | bet | heist | final.  a = rätt svar (bokstav, eller siffra för närmast vinner).  t = sekunder (valfritt). */
-const Q = [
- {"type": "mc", "cat": "Djur", "q": "Vilket är världens största djur?", "opts": ["Elefanten", "Blåvalen", "Giraffen", "Valhajen"], "a": "B", "quip": "Elefanten kräver omräkning.", "fact": "En blåval kan bli omkring 30 meter lång. Valhajen är störst av alla fiskar."},
- {"type": "mc", "cat": "Geografi", "q": "Vad heter Australiens huvudstad?", "opts": ["Sydney", "Melbourne", "Canberra", "Perth"], "a": "C", "quip": "Sydney är fortfarande sur.", "fact": "Canberra blev en kompromiss, eftersom både Sydney och Melbourne ville bli huvudstad."},
- {"type": "closest", "cat": "🎯 Närmast vinner", "q": "Vilket år sjönk Titanic?", "unit": "år", "a": 1912, "quip": "Och ja, det fanns plats för två på den där dörren.", "fact": "Fartyget var på sin allra första resa, från England till New York, när det körde på ett isberg."},
- {"type": "mc", "cat": "Mat", "q": "Vad är guacamole mest gjort av?", "opts": ["Gurka", "Ärtor", "Paprika", "Avokado"], "a": "D", "quip": "Avokadon är mogen i exakt elva minuter. Passa på.", "fact": "Avokado är faktiskt ett bär, om man frågar en botaniker."},
- {type:'mc',cat:'Bildfråga',q:'Vilken är Islands flagga?',imgs:[flag(25,18,7,'#02529c','#dc1e35'),flag(22,16,6,'#ba0c2f','#00205b')],opts:['Flagga A','Flagga B'],a:'A',quip:'Någon har lekt med färgburkarna.',fact:'Flagga B är Norges. Den är tvärtom: röd botten och blått kors. Båda har vita kanter.'},
- {"type": "mc", "cat": "Böcker", "q": "Vad heter Harry Potters uggla?", "opts": ["Hedwig", "Dobby", "Krumben", "Fawkes"], "a": "A", "quip": "Snabbare än Postnord sedan 1997.", "fact": "Hedwig är en fjälluggla. Den första boken om Harry Potter kom ut 1997."},
- {"type": "bet", "cat": "💣 Kvitt eller dubbelt", "topic": "Kroppen", "q": "Vilket är människans största organ?", "opts": ["Huden", "Levern"], "a": "A", "quip": "Den som sa magen har ätit för mycket julmat.", "fact": "Levern är störst av organen inuti kroppen. Huden på en vuxen är nästan två kvadratmeter."},
- {"type": "mc", "cat": "Sport", "q": "Hur många ringar finns det i OS-symbolen?", "opts": ["4", "5", "6", "7"], "a": "B", "quip": "Fyra ringar är en Audi.", "fact": "Ringarna står för fem världsdelar som möts genom idrotten."},
- {"type": "heist", "cat": "🚨 Rånfråga", "q": "Vilken metall har den kemiska beteckningen Au?", "opts": ["Silver", "Guld", "Aluminium"], "a": "B", "quip": "Au är också vad man säger när man tappar en guldtacka på foten.", "fact": "Au kommer från guldets latinska namn, aurum."},
- {"type": "mc", "cat": "Musik", "q": "Med vilken låt vann ABBA Eurovision 1974?", "opts": ["Dancing Queen", "Mamma Mia", "Fernando", "Waterloo"], "a": "D", "quip": "Alla fyra sitter nu fast i huvudet. Varsågod.", "fact": "Tävlingen hölls i Brighton i England. Det var Sveriges första seger."},
- {"type": "closest", "cat": "🎯 Närmast vinner", "q": "Hur många meter högt är Eiffeltornet, med antennen inräknad?", "unit": "meter", "a": 330, "quip": "Man känner varje meter om hissen är trasig.", "fact": "Tornet växte med sex meter 2022, när det fick en ny antenn."},
- {"type": "mc", "cat": "Tv-spel", "q": "Vad heter Super Marios bror?", "opts": ["Wario", "Toad", "Luigi", "Yoshi"], "a": "C", "quip": "Alltid spelare två. Aldrig bitter.", "fact": "Bröderna är rörmokare. Mario har röd keps och Luigi har grön."},
- {"type": "mc", "cat": "Språk", "q": "Vilket språk talar de flesta i Brasilien?", "opts": ["Spanska", "Portugisiska", "Brasilianska", "Italienska"], "a": "B", "quip": "Brasilianska finns inte. Men bra försök!", "fact": "Fler talar portugisiska i Brasilien än i Portugal."},
- {"type": "mc", "cat": "Djur", "q": "Vilket djur springer snabbast?", "opts": ["Lejonet", "Hästen", "Strutsen", "Geparden"], "a": "D", "quip": "Snabbast av alla är dock en katt som hör en matskål.", "fact": "Geparden kan springa omkring 100 km/h, men den orkar bara korta sträckor."},
- {"type": "heist", "cat": "🚨 Rånfråga", "q": "I vilket land ligger inkastaden Machu Picchu?", "opts": ["Mexiko", "Chile", "Peru"], "a": "C", "quip": "Stängt för renovering sedan 1500-talet.", "fact": "Staden byggdes på 1400-talet och ligger ungefär 2 400 meter över havet i Anderna."},
- {"type": "mc", "cat": "Film", "q": "Vad heter cowboyen i Toy Story?", "opts": ["Woody", "Buzz", "Rex", "Andy"], "a": "A", "quip": "Andy är pojken som aldrig städar sitt rum.", "fact": "Toy Story från 1995 var den första långfilmen som var helt datoranimerad."},
- {"type": "bet", "cat": "💣 Kvitt eller dubbelt", "topic": "Huvudstäder", "q": "Vad heter Turkiets huvudstad?", "opts": ["Istanbul", "Ankara"], "a": "B", "quip": "Ännu en stad som blivit bestulen av sin kändare kompis.", "fact": "Istanbul är störst och ligger i två världsdelar, men Ankara har varit huvudstad sedan 1923."},
- {"type": "mc", "cat": "Rymden", "q": "Vilken planet ligger närmast solen?", "opts": ["Venus", "Mars", "Merkurius", "Jorden"], "a": "C", "quip": "Solskyddsfaktor: ja.", "fact": "Ett år på Merkurius är bara 88 dygn långt. Så ofta hinner man knappt fylla år."},
- {"type": "closest", "cat": "🎯 Närmast vinner", "q": "Hur många kilometer är det runt jorden vid ekvatorn?", "unit": "km", "a": 40075, "quip": "Ta med matsäck.", "fact": "Till fots i 5 km/h, dygnet runt, skulle det ta nästan ett år."},
- {"type": "mc", "cat": "⭐ Finalfråga", "q": "Vilket är världens minsta land?", "opts": ["Monaco", "San Marino", "Liechtenstein", "Vatikanstaten"], "a": "D", "quip": "Man går vilse på ungefär fyra minuter.", "fact": "Vatikanstaten är mindre än en halv kvadratkilometer och ligger mitt i Rom."}
-];
+/* Frågorna ligger inte här: se FRÅGOR längre ned och filen fragor.json. */
 
 /* ================================================= */
 
@@ -378,7 +379,7 @@ function avSvg(a,h,size=40){const A2=AV[a]||AV.snogubbe,H=HAT[h],[hx,hy,hs]=A2.h
 const pav=(id,size)=>avSvg(P[id]?.av,P[id]?.hat,size);
 
 let pkN=0;
-let avSel='',hatSel='',joinStep=1,joinName=ls.get('quiz_name')||'';
+let avSel='',hatSel='',joinStep=1,editing=false,joinName=ls.get('quiz_name')||'';
 
 /* ================= LJUD (Web Audio) ================= */
 const A={ctx:null,musicOn:true,fxOn:true,loop:null,want:null};
@@ -469,11 +470,18 @@ let H=null,BIX=0;const seen=new Map();
 const base=()=>'julquiz2026/'+(isHost?H.id:HOSTID);
 function keyOf(q){return typeof q.a==='string'?L.indexOf(q.a.toUpperCase()):q.a}
 function setS(patch){commit({...S,...patch});changed()}
-let lastB=0;function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,S,P}))}catch{}render();if(changed._t)return;const w=Math.max(0,350-(Date.now()-lastB));changed._t=setTimeout(()=>{changed._t=null;broadcast()},w)}
+let lastB=0;function changed(){if(!isHost)return;try{localStorage.setItem('jq_host',JSON.stringify({id:H.id,b:BIX,qid:S.quiz,quiz:Q,S,P}))}catch{}render();if(changed._t)return;const w=Math.max(0,350-(Date.now()-lastB));changed._t=setTimeout(()=>{changed._t=null;broadcast()},w)}
 function pubAll(){const rv=S.revealed||{},o={};for(const[id,p]of Object.entries(P)){const an={};for(const k in p.answers||{})an[k]=k in rv?p.answers[k]:{done:1};o[id]={name:p.name,av:p.av,hat:p.hat,round:p.round,answers:an,bets:p.bets||{},heist:p.heist||{}}}return o}
 function pub(topic,obj,retain=false,qos=0){if(!mq||!mq.connected)return false;try{mq.publish(topic,JSON.stringify(obj),{qos,retain});return true}catch{return false}}
 function broadcast(){lastB=Date.now();pub(base()+'/state',{t:'st',S,P:pubAll(),ts:lastB},true,0);render()}
 setInterval(()=>{if(isHost&&mq?.connected&&Date.now()-lastB>(active()?1500:4000))broadcast()},500);
+const T0=Date.now(),here=id=>Date.now()-(seen.get(id)||0)<45000;
+let lastQ=0;function pubQuiz(){lastQ=Date.now();return pub(base()+'/quiz',{t:'q',id:S.quiz,qs:strip(Q)},true,1)}
+async function loadBank(){const r=await fetch('fragor.json',{cache:'no-cache'});if(!r.ok)throw new Error('fragor.json '+r.status);BANK=await r.json()}
+const getFull=async()=>Q;
+async function applyQuiz(qs,keep){const n={};if(keep)for(const id in P){const{name,av,hat,joined}=P[id];n[id]={round:(S.round||1)+1,name,av,hat,joined,answers:{},bets:{},heist:{}}}
+ P=n;Q=qs;setS({round:(S.round||1)+1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},closed:false,closedBy:null,closedAt:0,t0:0,quiz:rid(6)});pubQuiz()}
+async function dropPlayers(ids){for(const id of ids){delete P[id];seen.delete(id)}changed()}
 const online=()=>[...seen.values()].filter(t=>Date.now()-t<30000).length;
 function mkClient(url,onMsg,onUp){
  if(!window.mqtt){netMsg='Kunde inte ladda anslutningen – kontrollera internet och ladda om.';ready=true;render();return null}
@@ -487,9 +495,9 @@ function mkClient(url,onMsg,onUp){
 }
 function startHost(){
  try{H=JSON.parse(localStorage.getItem('jq_host')||'null')}catch{}
- if(!H||!H.id)H={id:rid(8)};if(H.S)S={...S,...H.S};if(H.P)P=H.P;BIX=H.b|0;me=null;ready=true;
+ if(!H||!H.id)H={id:rid(8)};if(H.S)S={...S,...H.S};if(H.P)P=H.P;if(Array.isArray(H.quiz)&&H.quiz.length)Q=H.quiz;else{S={...S,phase:'lobby',qi:0,revealed:{}};loadBank().then(()=>applyQuiz(BANK.start,true)).catch(()=>toast('Kunde inte hämta frågorna. Ladda om sidan.'))}BIX=H.b|0;me=null;ready=true;
  const go=()=>{try{mq?.end(true)}catch{}netT0=Date.now();netMsg='Ansluter till servern…';
-  mq=mkClient(BROKERS[BIX],(t,m)=>onMsg(m),()=>{mq.subscribe(base()+'/up');netMsg='Redo';broadcast()});
+  mq=mkClient(BROKERS[BIX],(t,m)=>onMsg(m),()=>{mq.subscribe(base()+'/up');netMsg='Redo';if(Q.length)pubQuiz();broadcast()});
   setTimeout(()=>{if(!netOk&&mq){BIX=(BIX+1)%BROKERS.length;H.b=BIX;toast('Byter till reservservern…');go();lastHtml='';render()}},12000)};
  go();render();
  setInterval(()=>{if(view==='host'&&S.phase==='lobby')render()},5000);
@@ -499,7 +507,7 @@ function onMsg(m){
  if(!m||typeof m!=='object')return;
  const pid=clean(m.pid,20);if(!/^[a-z0-9]{6,20}$/.test(pid))return;const first=!seen.has(pid);seen.set(pid,Date.now());
  const p=P[pid];const q=Q[S.qi];
- if(m.t==='hello'){if(first){render();broadcast()}return}
+ if(m.t==='hello'){if(m.need&&Q.length&&Date.now()-lastQ>1500)pubQuiz();if(first){render();broadcast()}return}
  if(m.t==='join'){const name=clean(m.name,24);if(!name)return;P[pid]={...(p||{answers:{},bets:{},heist:{}}),round:S.round,name,av:AV[m.av]?m.av:'snogubbe',hat:HAT[m.hat]?m.hat:'',joined:p?.joined||Date.now()};changed();return}
  if(!p)return;
  if(m.t==='ans'&&m.qi===S.qi&&(S.phase==='question'||S.phase==='bet')&&!(S.qi in (S.revealed||{}))){
@@ -518,8 +526,8 @@ function onMsg(m){
 function startPlayer(){
  me=ls.get('jq_pid_'+HOSTID);if(!/^[a-z0-9]{6,20}$/.test(me||'')){me=rid(10);ls.set('jq_pid_'+HOSTID,me)}
  const b=+(new URLSearchParams(location.search).get('b')||0);netT0=Date.now();netMsg='Ansluter till servern…';
- mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t!=='st')return;if(m.ts&&m.ts<lastTs)return;lastTs=m.ts||0;P=m.P||{};lastRound=m.S?.round||1;srvHasMe=!!P[me];if(!P[me]&&localMe&&pend.some(x=>x.o.t==='join'))P[me]=JSON.parse(JSON.stringify(localMe));mergeMine();gotState=true;ready=true;netOk=true;commit(m.S);flush()},()=>{mq.subscribe(base()+'/state',()=>hello());netMsg='Ansluten – letar efter tv:n…'});
- let hc=0;setInterval(()=>{hc++;if(!gotState||hc%5===0)hello();if(!gotState)render()},3000);
+ mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t==='q'&&Array.isArray(m.qs)){QZ[m.id]=m.qs;if(gotState){Q=QZ[S.quiz]||[];lastHtml='';render()}return}if(m?.t!=='st')return;if(m.ts&&m.ts<lastTs)return;lastTs=m.ts||0;P=m.P||{};lastRound=m.S?.round||1;srvHasMe=!!P[me];if(!P[me]&&localMe&&pend.some(x=>x.o.t==='join'))P[me]=JSON.parse(JSON.stringify(localMe));mergeMine();gotState=true;ready=true;netOk=true;commit(m.S);flush()},()=>{mq.subscribe(base()+'/quiz');mq.subscribe(base()+'/state',()=>hello());netMsg='Ansluten – letar efter tv:n…'});
+ let hc=0;setInterval(()=>{hc++;if(!gotState||!Q.length||hc%5===0)hello();if(!gotState)render()},3000);
  setTimeout(()=>{ready=true;render()},2500);
 }
 let lastTs=0,pend=[],srvHasMe=false,localMe=null;const mineKey=()=>'jq_mine_'+HOSTID+'_'+me;
@@ -528,19 +536,20 @@ function saveMine(o){try{localStorage.setItem(mineKey(),JSON.stringify(o))}catch
 function m_round(){return lastRound}
 let lastRound=1;
 function mergeMine(){const p=P[me];if(!p)return;const mine=loadMine();if(mine.round!==(m_round()))return;for(const k in mine.a||{})if(!p.answers?.[k]||p.answers[k].done)p.answers={...p.answers,[k]:{...mine.a[k],done:p.answers?.[k]?1:0}};for(const k in mine.b||{})if(p.bets?.[k]===undefined)p.bets={...p.bets,[k]:mine.b[k]}}
-function confirmed(o){const p=P[me];if(!p)return false;if(o.t==='join')return srvHasMe;if(o.t==='ans')return !!p.answers?.[o.qi]?.done||(o.qi in (S.revealed||{}));if(o.t==='bet')return p.bets?.[o.qi]===o.go;if(o.t==='heist')return !!p.heist?.[o.qi];return true}
+function confirmed(o){const p=P[me];if(!p)return false;if(o.t==='join')return srvHasMe&&p.name===o.name&&p.av===o.av&&(p.hat||'')===(o.hat||'');if(o.t==='ans')return !!p.answers?.[o.qi]?.done||(o.qi in (S.revealed||{}));if(o.t==='bet')return p.bets?.[o.qi]===o.go;if(o.t==='heist')return !!p.heist?.[o.qi];return true}
 function flush(){pend=pend.filter(x=>!confirmed(x.o)&&x.n<15)}
 setInterval(()=>{if(isHost)return;flush();for(const x of pend){if(pub(base()+'/up',{...x.o,pid:me},false,1))x.n++}},1500);
-function hello(){pub(base()+'/up',{t:'hello',pid:me})}
+function hello(){pub(base()+'/up',{t:'hello',pid:me,need:Q.length?0:1})}
 function send(o){if(o.t==='ans'||o.t==='bet'){const m=loadMine();if(m.round!==S.round){m.round=S.round;m.a={};m.b={}}if(o.t==='ans')m.a={...m.a,[o.qi]:{c:o.c,ms:o.ms}};else m.b={...m.b,[o.qi]:o.go};saveMine(m)}
  pend=pend.filter(x=>!(x.o.t===o.t&&x.o.qi===o.qi));pend.push({o,n:0});const ok=pub(base()+'/up',{...o,pid:me},false,1);if(!ok)toast('Svaret sparas och skickas så fort kontakten är tillbaka…');return true}
 function commit(n){
  const o=S;S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},...n};
- if(isHost&&S.round!==o.round){P={}}
+ if(!isHost)Q=QZ[S.quiz]||[];
  transition(o,S);render();
 }
 
 /* ================= ÖVERGÅNGAR & LJUD ================= */
+let hadMe=false;
 function transition(o,n){
  const host=view==='host';
  const ch=o.phase!==n.phase||o.qi!==n.qi||o.round!==n.round;
@@ -564,6 +573,7 @@ function transition(o,n){
   if(n.phase==='end'&&n.podium>=3&&o.podium<3)confetti(5000);
  }
  if(ch)heistTarget=null;
+ if(!host&&me){const h=!!P[me];if(hadMe&&!h){joinStep=1;avSel='';hatSel='';editing=false}hadMe=h}
 }
 function timesUp(){const t=$('tu');t.style.display='grid';setTimeout(()=>t.style.display='none',2400)}
 
@@ -576,13 +586,10 @@ function reveal(){
  setS({phase:'reveal',closed:true,closedAt:S.closedAt||Date.now(),closedBy:S.closedBy||'host',revealed:{...S.revealed,[S.qi]:key}});
 }
 function next(){if(S.qi+1<Q.length)goQ(S.qi+1);else setS({phase:'end',podium:0})}
-let confirmNew=0;
-function newQuiz(){if(Date.now()-confirmNew>4000){confirmNew=Date.now();toast('Klicka på "Nytt quiz" igen för att nollställa allt.');return}
- confirmNew=0;P={};setS({round:(S.round||1)+1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},closed:false,closedBy:null,t0:0})}
 function toggleDq(id){const dq={...(S.dq||{})};if(dq[id])delete dq[id];else dq[id]=true;setS({dq});showPlayers()}
 function showPlayers(){
- const o=$('ovl');const ids=Object.keys(P).sort((a,b)=>pname(a).localeCompare(pname(b),'sv'));
- o.innerHTML=`<div class="card"><h2 style="font-size:32px;margin-bottom:12px">Spelare (${ids.length})</h2><div class="plist">${ids.map(id=>`<button type="button" data-dq="${esc(id)}" class="${S.dq?.[id]?'sel':''}"><span>${esc(pname(id))}</span><span>${S.dq?.[id]?'Diskad – klicka för att ångra':'Diska'}</span></button>`).join('')||'<p>Inga spelare än.</p>'}</div><p style="text-align:right"><button class="btn" type="button" data-act="closeovl">Stäng</button></p></div>`;
+ const o=$('ovl');const ids=Object.keys(P).sort((a,b)=>pname(a).localeCompare(pname(b),'sv')),away=ids.filter(id=>!here(id));
+ o.innerHTML=`<div class="card"><h2 style="font-size:32px;margin-bottom:12px">Spelare (${ids.length})</h2><div class="plist">${ids.map(id=>`<div class="prow">${pav(id,34)}<span>${esc(pname(id))}${here(id)?'':' · inte här nu'}</span><button type="button" class="btn ghost" data-dq="${esc(id)}">${S.dq?.[id]?'Ångra diskning':'Diska'}</button><button type="button" class="btn ghost" data-rm="${esc(id)}">Ta bort</button></div>`).join('')||'<p>Inga spelare än.</p>'}</div><p style="display:flex;gap:8px;justify-content:flex-end">${away.length?`<button class="btn ghost" type="button" data-act="rmaway">Ta bort alla som inte är här (${away.length})</button>`:''}<button class="btn" type="button" data-act="closeovl">Stäng</button></p></div>`;
  o.style.display='grid';
 }
 
@@ -601,7 +608,7 @@ function tick(){
   if(bar)bar.style.width=(rem/lim*100)+'%';
   if(view==='host'&&!S.closed){
    if(sec!==lastSec){lastSec=sec;if(sec<=5&&sec>0)SFX.tick(true)}
-   const c=calc();const all=c.ids.length>0&&c.ids.every(id=>P[id].answers?.[S.qi]);
+   const c=calc();const has=id=>!!P[id].answers?.[S.qi],all=c.ids.some(has)&&c.ids.every(id=>has(id)||(!here(id)&&Date.now()-T0>30000));
    if(!autoBusy&&((Date.now()-S.t0>=lim+1500)||all)){autoBusy=true;setS({closed:true,closedAt:Date.now(),closedBy:all?'all':'time'});setTimeout(()=>autoBusy=false,800)}
   }
   if(view==='player'&&rem<=0&&!S.closed&&lastHtml.includes('data-ans')){lastHtml='';render()}
@@ -613,8 +620,8 @@ function optsHtml(q,c,revealed){
  return `<div class="opts">${q.opts.map((o,i)=>{const cls=revealed?(q.type==='final'||key===i?'ok':'dim'):'';return`<div class="opt o${i} ${cls}"><b>${L[i]}</b><span>${esc(o)}</span>${revealed?`<i>${cnt[i]}</i>`:''}</div>`}).join('')}</div>`;
 }
 function imgHtml(q,zoom){
- if(q.imgs)return`<div class="qimg">${q.imgs.map((s,i)=>`<figure><img src="${esc(s)}" alt="Bild ${L[i]}" ${zoom?'data-zoom':''}><figcaption>${L[i]}</figcaption></figure>`).join('')}</div>`;
- if(q.img)return`<div class="qimg"><figure><img src="${esc(q.img)}" alt="Frågebild" ${zoom?'data-zoom':''}></figure></div>`;return'';
+ if(q.imgs)return`<div class="qimg">${q.imgs.map((s,i)=>`<figure><img src="${esc(imgSrc(s))}" alt="Bild ${L[i]}" ${zoom?'data-zoom':''}><figcaption>${L[i]}</figcaption></figure>`).join('')}</div>`;
+ if(q.img)return`<div class="qimg"><figure><img src="${esc(imgSrc(q.img))}" alt="Frågebild" ${zoom?'data-zoom':''}></figure></div>`;return'';
 }
 function resLabel(r){if(!r)return'';const cls=r.d>0?'pos':r.d<0?'neg':'zero';return`<span class="${cls}">${sg(r.d)}</span>`}
 function hostQuestion(c){
@@ -662,7 +669,7 @@ function renderHost(){
   const ids=Object.keys(P).filter(id=>!S.dq?.[id]);
   h=`<div class="lobby"><div><h1>Julquizet ${YEAR}</h1><p style="font-size:22px;font-weight:600;margin:10px 0 0">Ta fram mobilen, scanna koden och skriv ditt namn!</p>
   <div class="qrbox card"><div id="qr"></div><div><div class="an" style="font-size:28px;color:var(--gold)">Scanna & var med</div><p style="margin:4px 0">Ingen app eller inloggning behövs. Var på samma wifi som tv:n.</p><div class="url">${esc(joinUrl())}</div><p style="margin:6px 0 0;font-weight:700;color:${netOk?'#7ee2a2':'#ff8a8c'}">${netOk?`● Redo – ${online()} mobiler anslutna`:'● '+esc(netMsg)}</p></div></div></div>
-  <div><div class="an" style="font-size:34px;margin-bottom:12px">${ids.length} ${ids.length===1?'spelare':'spelare'} är med</div><div class="chips">${ids.map(id=>`<span class="chip">${pav(id,62)}${esc(pname(id))}</span>`).join('')||'<span class="muted">Väntar på de första…</span>'}</div></div></div>`;
+  <div><div class="an" style="font-size:34px;margin-bottom:12px">${ids.length} ${ids.length===1?'spelare':'spelare'} är med</div><div class="chips">${ids.map(id=>`<span class="chip${here(id)?'':' away'}">${pav(id,62)}${esc(pname(id))}</span>`).join('')||'<span class="muted">Väntar på de första…</span>'}</div></div></div>`;
  }else if(ph==='countdown')h=`<div class="center"><div><div class="an" style="font-size:40px;color:var(--frost)">Första frågan om…</div><div id="cdn" class="big" style="font-size:340px"></div></div></div>`;
  else if(ph==='bet'){const q=Q[S.qi];const chosen=c.ids.filter(id=>P[id].bets?.[S.qi]!==undefined).length,go=c.ids.filter(id=>P[id].bets?.[S.qi]===true).length;
   h=`<div class="center"><div><span class="pill">💣 Kvitt eller dubbelt</span><h1 style="font-size:104px;margin:16px 0;color:var(--gold)">${esc(q.topic||'')}</h1><p style="font-size:24px;font-weight:600;max-width:900px;margin:0 auto">Rätt = potten dubblas (eller +500 om du står på noll/minus). Fel = potten nollas (eller −250). Välj i mobilen: <b>Jag kör!</b> eller <b>Står över</b>.</p><p class="an" style="font-size:30px;color:var(--frost);margin-top:20px">${chosen}/${c.ids.length} har valt · ${go} kör 🔥</p></div></div>`}
@@ -691,6 +698,7 @@ function renderCtrl(){
  else if(ph==='heist')main=B('scores','Ställning 📊')+B('next',last?'Prispall 🏆':'Nästa fråga ▶','g');
  else if(ph==='scores')main=B('next',last?'Prispall 🏆':'Nästa fråga ▶','g');
  else if(ph==='end')main=S.podium<3?B('pod',['3:e plats 🥁','2:a plats 🥁','Vinnaren 🥁'][S.podium],'y'):B('bye','Slutskärm 🎄','g');
+ else if(ph==='bye')main=B('new','Nytt quiz 🎲','g');
  const names={lobby:'Lobby',countdown:'Nedräkning',question:'Fråga',reveal:'Facit',bet:'Kvitt/dubbelt',heistintro:'Rånfråga',heist:'Rånet',scores:'Ställning',end:'Prispall',bye:'Slutskärm',thanks:'Avslutning'};
  const html=`<span id="ph">${names[ph]||ph}${['question','reveal','bet','heistintro','heist','scores'].includes(ph)?' · '+(S.qi+1)+'/'+Q.length:''}</span>${main}<span class="sp"></span>${B('players','Spelare 👥','ghost')}${B('music',A.musicOn?'🎵 Musik på':'🎵 Musik av','ghost')}${B('fx',A.fxOn?'🔊 Effekter på':'🔇 Effekter av','ghost')}${B('dev',dev==='mobil'?'📱 Mobil':'💻 Dator','ghost')}${B('fs','⛶ Helskärm','ghost')}${B('new','↺ Nytt quiz','ghost')}${B('view','Testa som spelare','ghost')}`;
  const el=$('ctrl');if(el._h!==html){el.innerHTML=html;el._h=html}
@@ -701,19 +709,20 @@ function renderPlayer(){
  pkN=0;let h='';const mine=me&&P[me];const c=calc();const q=Q[S.qi];const ph=S.phase;
  if(!ready)h=`<div class="center" style="min-height:60vh"><h1 style="font-size:40px">Ansluter…</h1></div>`;
  else if(!gotState){const wait=Date.now()-netT0>9000;h=`<div class="center" style="min-height:60vh"><div><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1><p style="font-size:18px;font-weight:600">${esc(netMsg)} 🎄</p>${wait?`<p class="muted">${netOk?'Servern svarar men tv:n hörs inte. Kontrollera att quizsidan är öppen på tv:n och att det står "Redo" där. Scanna sedan QR-koden igen.':'Kommer inte fram till servern. Prova att byta mellan wifi och mobildata.'}</p>`:''}</div></div>`}
- else if(!mine){
+ else if(!mine||editing&&ph==='lobby'){
   const steps=['Namn','Avatar','Huvudbonad'];const dots=`<div class="steps">${steps.map((t,i)=>`<span class="${i+1===joinStep?'on':i+1<joinStep?'done':''}"><b>${i+1<joinStep?'✓':i+1}</b>${t}</span>`).join('<i></i>')}</div>`;
   const err=joinErr?`<p style="color:#ff8a8c;font-weight:700">${esc(joinErr)}</p>`:'';
   const back=`<button class="btn ghost" type="button" data-step="${joinStep-1}">← Tillbaka</button>`;
   let body;
-  if(joinStep===1)body=`<p style="font-weight:600;font-size:18px">Vad heter du? 🎄</p><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" value="${esc(joinName)}" required>${err}<div class="nav"><span></span><button class="btn g" type="submit">Nästa →</button></div>`;
+  if(joinStep===1)body=`<p style="font-weight:600;font-size:18px">Vad heter du? 🎄</p><input id="nm" maxlength="24" autocomplete="nickname" placeholder="Ditt namn" aria-label="Ditt namn" value="${esc(joinName)}" required>${err}<div class="nav">${editing?'<button class="btn ghost" type="button" data-edit="0">Avbryt</button>':'<span></span>'}<button class="btn g" type="submit">Nästa →</button></div>`;
   else if(joinStep===2)body=`<div>${avSel?avSvg(avSel,'',130):`<svg width="130" height="130" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="#ffffff14" stroke="#f2c14e" stroke-width="3" stroke-dasharray="8 6"/><text x="50" y="66" font-size="46" font-family="Anton,Impact,sans-serif" fill="#f2c14e" text-anchor="middle">?</text></svg>`}</div><p style="font-weight:700;margin:4px 0 0">Hej ${esc(joinName)}! Välj din avatar</p>${err}<div class="avgrid" style="margin-top:12px">${Object.entries(AV).map(([k,a])=>`<button type="button" class="avb ${avSel===k?'sel':''}" data-av="${k}" aria-pressed="${avSel===k}">${avSvg(k,'',60)}<span>${a.n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit" ${AV[avSel]?'':'disabled'}>Nästa →</button></div>`;
   else body=`<div>${avSvg(avSel,hatSel,130)}</div><p style="font-weight:700;margin:4px 0 0">Välj huvudbonad (valfritt)</p>${err}<div class="avgrid" style="margin-top:12px">${[['','Ingen'],...Object.entries(HAT).map(([k,h])=>[k,h.n])].map(([k,n])=>`<button type="button" class="avb ${hatSel===k?'sel':''}" data-hat="${k}" aria-pressed="${hatSel===k}">${avSvg(avSel,k,60)}<span>${n}</span></button>`).join('')}</div><div class="nav sticky">${back}<button class="btn g" type="submit">Kör! 🎄</button></div>`;
   h=`<div style="padding-top:1vh;text-align:center"><h1 style="font-size:40px;color:var(--gold)">Julquizet ${YEAR}</h1>${dots}<form id="join">${body}</form></div>`;
  }else{
   const tot=c.tot[me]??0,dq=S.dq?.[me];
   const top=`<div class="ph" style="align-items:center"><span>${pav(me,30)} ${esc(mine.name)}${dq?' · diskad':''}</span><span>${nf(tot)} p</span></div>`;
-  if(ph==='lobby')h=top+`<div class="center" style="min-height:55vh"><div><div>${pav(me,130)}</div><h1 style="font-size:40px;color:var(--gold)">Du är med! 🎉</h1><p style="font-size:18px">Titta på storbilden – quizet startar snart.</p></div></div>`;
+  if(ph==='lobby')h=top+`<div class="center" style="min-height:55vh"><div><div>${pav(me,130)}</div><h1 style="font-size:40px;color:var(--gold)">Du är med! 🎉</h1><p style="font-size:18px">Titta på storbilden – quizet startar snart.</p><button type="button" class="btn ghost" data-edit="1" style="margin-top:14px">Byt namn eller avatar</button></div></div>`;
+  else if(!q&&['bet','heistintro','question','reveal','heist'].includes(ph))h=top+'<div class="center" style="min-height:55vh"><p style="font-size:20px;font-weight:700">Hämtar frågan…</p></div>';
   else if(ph==='countdown')h=top+`<div class="center" style="min-height:55vh"><div><p class="an" style="font-size:22px">Första frågan om…</p><div id="cdn" class="big" style="font-size:140px"></div></div></div>`;
   else if(ph==='bet'){const b=mine.bets?.[S.qi];
    h=top+`<span class="pill">💣 Kvitt eller dubbelt</span><h2 style="font-size:40px;margin:12px 0;color:var(--gold)">${esc(q.topic||'')}</h2><p>Din pott just nu: <b>${nf(tot)} p</b>. Rätt = ${tot>0?'dubbelt':'+500'}, fel = ${tot>0?'noll':'−250'}.</p>
@@ -739,8 +748,8 @@ function renderPlayer(){
 function playerQ(q,mine){
  const a=mine.answers?.[S.qi];const lim=LIM(q),start=qStartLocal(),over=S.closed||Date.now()-start>=lim;
  let h=`<div class="ptl"><i id="bar"></i></div><div class="ph"><span>${esc(q.cat||'')} · ${S.qi+1}/${Q.length}</span><span id="cd"></span></div><div class="pq">${esc(q.q)}</div>`;
- if(q.imgs)h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${q.imgs.map((s,i)=>`<div style="position:relative"><img class="pimg" src="${esc(s)}" alt="Bild ${L[i]}" data-zoom><span class="pill" style="position:absolute;top:6px;left:6px">${L[i]}</span></div>`).join('')}</div><p class="muted" style="font-size:13px">Tryck på bilden för helskärm</p>`;
- else if(q.img)h+=`<img class="pimg" src="${esc(q.img)}" alt="Frågebild" data-zoom><p class="muted" style="font-size:13px">Tryck på bilden för helskärm</p>`;
+ if(q.imgs)h+=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${q.imgs.map((s,i)=>`<div style="position:relative"><img class="pimg" src="${esc(imgSrc(s))}" alt="Bild ${L[i]}" data-zoom><span class="pill" style="position:absolute;top:6px;left:6px">${L[i]}</span></div>`).join('')}</div><p class="muted" style="font-size:13px">Tryck på bilden för helskärm</p>`;
+ else if(q.img)h+=`<img class="pimg" src="${esc(imgSrc(q.img))}" alt="Frågebild" data-zoom><p class="muted" style="font-size:13px">Tryck på bilden för helskärm</p>`;
  if(a)return h+`<div class="ansok">Svar skickat: ${q.type==='closest'?esc(a.c)+' '+esc(q.unit||''):L[a.c]+' – '+esc(q.opts[a.c])} ✅</div><p class="muted">Vänta på facit…</p>`;
  if(over)return h+`<div class="rbox gray"><h2>Tiden är ute ⏰</h2></div>`;
  if(q.type==='bet'&&mine.bets?.[S.qi]!==true)h+=`<p class="muted">Du står över – svara gärna ändå för skojs skull (påverkar inte poängen).</p>`;
@@ -773,7 +782,7 @@ function render(){
 
 /* ================= HÄNDELSER ================= */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-step],[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-zoom],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
+ const t=e.target.closest('[data-step],[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-rm],[data-edit],[data-zoom],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
  if(t.id==='zoom'){t.style.display='none';return}
  if(t.id==='ovl'&&e.target===t){t.style.display='none';return}
  if(t.id==='sound'){aInit();try{await A.ctx.resume()}catch{}render();if(S.phase==='lobby')playLoop('lobby');else if(S.phase==='bye')playLoop('calm');else if(S.phase==='question'&&!S.closed)playLoop('stress');return}
@@ -782,10 +791,12 @@ document.addEventListener('click',async e=>{
  if(t.dataset.step!==undefined){joinStep=+t.dataset.step||1;joinErr='';lastHtml='';render();scrollTo(0,0);return}
  if(t.dataset.av!==undefined){if(avSel!==t.dataset.av)hatSel='';avSel=t.dataset.av;joinErr='';render();return}
  if(t.dataset.hat!==undefined){hatSel=t.dataset.hat;render();return}
+ if(t.dataset.rm){await dropPlayers([t.dataset.rm]);showPlayers();return}
+ if(t.dataset.edit){editing=t.dataset.edit==='1';joinStep=1;joinErr='';if(editing){joinName=P[me]?.name||joinName;avSel=P[me]?.av||'';hatSel=P[me]?.hat||''}lastHtml='';render();return}
  if(t.dataset.dq){toggleDq(t.dataset.dq);return}
  const act=t.dataset.act;
  if(act){if(!A.ctx){aInit();try{await A.ctx.resume()}catch{}}
-  if(act==='start')setS({phase:'countdown',t0:Date.now(),qi:0,closed:false});
+  if(act==='start'){if(!Q.length){toast('Välj frågor först under Nytt quiz.');openMaker();return}setS({phase:'countdown',t0:Date.now(),qi:0,closed:false})}
   else if(act==='startq')startQ();
   else if(act==='reveal')reveal();
   else if(act==='scores')setS({phase:'scores'});
@@ -794,11 +805,12 @@ document.addEventListener('click',async e=>{
   else if(act==='pod')setS({podium:Math.min(3,(S.podium||0)+1)});
   else if(act==='bye')setS({phase:'bye'});
   else if(act==='players')showPlayers();
+  else if(act==='rmaway'){await dropPlayers(Object.keys(P).filter(id=>!here(id)));showPlayers()}
   else if(act==='closeovl')$('ovl').style.display='none';
   else if(act==='music'){A.musicOn=!A.musicOn;if(A.musicOn){const w={lobby:'lobby',bye:'calm'}[S.phase]||(S.phase==='question'&&!S.closed?'stress':null);playLoop(w)}else stopLoop();renderCtrl()}
   else if(act==='fx'){A.fxOn=!A.fxOn;renderCtrl()}
   else if(act==='fs'){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{toast('Helskärm stöds inte här.')}}
-  else if(act==='new')newQuiz();
+  else if(act==='new')openMaker();
   else if(act==='view'){let w=null;try{w=window.open(joinUrl(),'_blank')}catch{}if(!w||!netOk)showJoinLink()}
   else if(act==='copylink'){try{await navigator.clipboard.writeText(joinUrl());toast('Länken är kopierad.')}catch{toast('Kunde inte kopiera – markera länken och kopiera själv.')}}
   else if(act==='dev'){dev=dev==='mobil'?'dator':'mobil';ls.set('quiz_dev',dev);toast(dev==='mobil'?'Mobil: storbilden visas liggande även när mobilen hålls stående.':'Dator: storbilden anpassas till fönstret.');render()}
@@ -816,7 +828,7 @@ document.addEventListener('submit',e=>{
  if(e.target.id==='join'){if(joinStep===1){const v=$('nm').value.trim().slice(0,24);if(!v)return;joinName=v;ls.set('quiz_name',v);joinStep=2;joinErr='';lastHtml='';render();scrollTo(0,0);return}
   if(joinStep===2){if(!AV[avSel]){joinErr='Välj en avatar först 🎅';lastHtml='';render();return}joinStep=3;joinErr='';lastHtml='';render();scrollTo(0,0);return}
   const n=joinName;if(!n){joinStep=1;lastHtml='';render();return}joinErr='';
-  if(send({t:'join',name:n,av:avSel,hat:HAT[hatSel]?hatSel:''})){ls.set('quiz_name',n);P[me]={round:S.round,name:n,av:avSel,hat:hatSel,answers:{},bets:{},heist:{}};localMe=P[me];lastHtml='';render()}}
+  if(send({t:'join',name:n,av:avSel,hat:HAT[hatSel]?hatSel:''})){ls.set('quiz_name',n);P[me]={answers:{},bets:{},heist:{},...P[me],round:S.round,name:n,av:avSel,hat:hatSel};localMe=P[me];editing=false;joinStep=1;lastHtml='';render()}}
  if(e.target.id==='numf'){const v=$('num').value.trim().replace(',','.');if(v===''||!isFinite(+v))return;if(S.closed||P[me]?.answers?.[S.qi])return;
   if(send({t:'ans',qi:S.qi,c:+v,ms:Date.now()-qStartLocal()})){P[me].answers={...P[me].answers,[S.qi]:{c:+v,ms:0}};render()}}
 });
@@ -833,6 +845,119 @@ let confEnd=0;function confetti(ms){if(RM)return;const cv=$('conf'),x=cv.getCont
  function fr(){x.clearRect(0,0,cv.width,cv.height);if(Date.now()<confEnd)for(let i=0;i<Math.max(1,Math.round(cv.width/320));i++)ps.push({x:Math.random()*cv.width,y:-10,vx:(Math.random()-.5)*3,vy:2+Math.random()*3,r:Math.random()*6,c:cols[i%5],a:Math.random()*6});
   ps=ps.filter(p=>p.y<cv.height+20);for(const p of ps){p.x+=p.vx;p.y+=p.vy;p.a+=.1;x.save();x.translate(p.x,p.y);x.rotate(p.a);x.fillStyle=p.c;x.fillRect(-4,-2,8+p.r,4);x.restore()}
   if(ps.length||Date.now()<confEnd)requestAnimationFrame(fr);else{x.clearRect(0,0,cv.width,cv.height);confEnd=0}}fr()}
+
+/* ================= FRÅGOR =================
+   Q är quizet som spelas just nu. Frågebanken ligger utanför sidan och läses bara av värden.
+   En fråga: {type: mc|closest|bet|heist, cat, topic, q, opts:[4], a: index eller siffra, unit, quip, fact, imgs, t} */
+let Q=[],BANK=null;const QZ={};
+const PICS={tree,gifts,flag},picMemo={};
+function imgSrc(s){if(typeof s==='string')return /^data:image\//.test(s)?s:'';const k=JSON.stringify(s);return picMemo[k]??=(Array.isArray(s)&&Object.hasOwn(PICS,s[0])?PICS[s[0]](...s.slice(1)):'')}
+const strip=qs=>qs.map(({a,...r})=>r);
+const LBL={bet:'💣 Kvitt eller dubbelt',heist:'🚨 Rånfråga',closest:'🎯 Närmast vinner'};
+const TYPES={mc:'Vanlig fråga (A–D)',bet:'💣 Kvitt eller dubbelt',heist:'🚨 Rånfråga',closest:'🎯 Närmast vinner'};
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function loadUsed(){try{return new Set(JSON.parse(ls.get('quiz_used')||'[]'))}catch{return new Set()}}
+const isUsed=(b,u)=>u.has(hash(b.q))||(b.g&&!u.has('r'));
+function markUsed(qs){const u=loadUsed();qs.forEach(q=>u.add(hash(q.q)));ls.set('quiz_used',JSON.stringify([...u]))}
+// bankfråga -> quizfråga. Rätt svar ligger först i banken och blandas här. Siffror sorteras i stället.
+function toQ(b,type){
+ if(b.n!=null)return{type:'closest',cat:LBL.closest,q:b.q,unit:b.u||'',a:b.n,quip:b.s||'',fact:b.f||''};
+ const num=b.o.every(x=>/^\d+([.,]\d+)?$/.test(x)),o=num?[...b.o].sort((x,y)=>parseFloat(x)-parseFloat(y)):shuf(b.o);
+ return{type,cat:LBL[type]||b.c||'Fråga',topic:b.t||b.c||'Blandat',q:b.q,opts:o,a:o.indexOf(b.o[0]),quip:b.s||'',fact:b.f||''}}
+function picQ(){const n=9+Math.floor(Math.random()*4),up=Math.random()<.5,ok=Math.random()<.5?0:1,g=Math.random()<.5;
+ const mk=k=>g?['gifts',k,1+Math.floor(Math.random()*9000)]:['tree',k];const im=[0,1].map(i=>mk((i===ok)===up?n+1:n));
+ return{type:'mc',cat:'Bildfråga',q:`I vilken bild finns det ${up?'flest':'FÄRST'} ${g?'paket':'julgranskulor'}?`,opts:['Bild A','Bild B'],a:ok,imgs:im,quip:'Någon räknade på fingrarna. Fingrarna tog slut.',fact:`Bild A har ${im[0][1]} och bild B har ${im[1][1]}.`}}
+function slots(n,pic){const s=Array(n).fill('mc');const put=(p,t)=>{let i=Math.min(n-2,Math.max(1,Math.round(p*n)-1));while(i<n-2&&s[i]!=='mc')i++;if(s[i]==='mc')s[i]=t};
+ if(n>=5){if(pic)put(.25,'pic');put(.55,'closest');if(n>=10)put(.15,'closest');if(n>=18)put(.95,'closest');put(.35,'bet');if(n>=14)put(.85,'bet');put(.45,'heist');if(n>=14)put(.75,'heist')}return s}
+function assemble(mc,cl,n,pic){mc=[...mc];cl=[...cl];const out=[];
+ for(const t of slots(n,pic)){if(t==='pic'){out.push(picQ());continue}const b=t==='closest'&&cl.length?cl.shift():mc.shift()||cl.shift();if(b)out.push(toQ(b,t==='closest'?'mc':t))}
+ const l=out.at(-1);if(l?.type==='mc'&&!l.imgs)l.cat='⭐ Finalfråga';return out}
+// nya frågor först, jämnt fördelade mellan ämnena
+function pickFrom(list,k){const u=loadUsed(),pool=x=>{const g={};shuf(x).forEach(b=>(g[b.c]??=[]).push(b));const ks=shuf(Object.keys(g)),r=[];while(ks.some(c=>g[c].length))for(const c of ks)if(g[c].length)r.push(g[c].pop());return r};
+ const fresh=pool(list.filter(b=>!isUsed(b,u)));return shuf([...fresh,...pool(list.filter(b=>isUsed(b,u)))].slice(0,k))}
+function drawQuiz(n,cats){const s=slots(n,true),nc=s.filter(t=>t==='closest').length;
+ return assemble(pickFrom(BANK.fragor.filter(b=>b.o&&cats.has(b.c)),n-nc-(s.includes('pic')?1:0)),pickFrom(BANK.fragor.filter(b=>b.n!=null),nc),n,true)}
+function checkQ(q){if(!String(q.q||'').trim())return'frågan är tom';
+ if(q.type==='closest')return q.a!==''&&q.a!=null&&isFinite(+q.a)?'':'svaret måste vara en siffra';
+ const o=(q.opts||[]).map(x=>String(x).trim().toLowerCase()),need=q.imgs?2:4;
+ if(o.length!==need||o.some(x=>!x))return`det behövs ${need} ifyllda alternativ`;
+ if(new Set(o).size!==need)return'två alternativ är likadana';return q.a>=0&&q.a<need?'':'rätt svar är inte markerat'}
+
+/* ================= QUIZMAKAREN (bara värden) ================= */
+const M={n:20,keep:true,cats:null,ed:null,open:new Set(),theme:'',paste:'',busy:false};
+const MB=(m,t,c='',x='')=>`<button type="button" class="btn ${c}" data-m="${m}" ${x}>${t}</button>`;
+function mmsg(t,ok){const e=$('mmsg');if(e){e.textContent=t;e.className=ok?'ok':'';if(t)e.scrollIntoView({block:'nearest'})}}
+async function openMaker(){const el=$('maker');el.style.display='block';if(!BANK){el.innerHTML='<div class="in"><h2>Hämtar frågorna…</h2></div>';try{await loadBank()}catch{BANK={fragor:[],start:[]};drawMaker();mmsg('Kunde inte hämta frågebanken. Du kan ändå skriva egna frågor.');return}}drawMaker();el.scrollTop=0}
+function closeMaker(){$('maker').style.display='none';M.ed=null}
+function drawMaker(){const el=$('maker');if(M.ed)return drawEditor();
+ const all=[...new Set(BANK.fragor.filter(b=>b.o).map(b=>b.c))].sort((a,b)=>a.localeCompare(b,'sv'));M.cats??=new Set(all.filter(c=>c!=='Jul & nyår'));
+ const u=loadUsed(),left=BANK.fragor.filter(b=>b.o&&M.cats.has(b.c)&&!isUsed(b,u)).length,np=Object.keys(P).length;
+ el.innerHTML=`<div class="in"><div class="row" style="justify-content:space-between"><h2>Nytt quiz</h2>${MB('close','Stäng','ghost')}</div><div id="mmsg" role="status"></div>
+ <label class="card chk"><input type="checkbox" id="mkeep" ${M.keep?'checked':''}><span>Behåll spelarna${np?` (${np})`:''}<br><small class="muted">De slipper skriva namn och välja avatar igen. Poängen börjar om från noll.</small></span></label>
+ <div class="card"><h3>🎲 Slumpa ett quiz</h3><p class="muted">Du ser inte frågorna, så du kan vara med och spela själv.</p>
+  <div class="row" style="margin-bottom:10px">${[10,15,20].map(n=>`<button type="button" class="tag" data-m="n" data-v="${n}" aria-pressed="${M.n===n}">${n} frågor</button>`).join('')}</div>
+  <div class="row">${all.map(c=>`<button type="button" class="tag" data-m="cat" data-v="${esc(c)}" aria-pressed="${M.cats.has(c)}">${esc(c)}</button>`).join('')}</div>
+  <p class="muted" style="margin-top:10px">${left} frågor kvar som ni inte har fått i de valda ämnena.</p>${MB('draw','Slumpa och börja 🎲','g',M.cats.size?'':'disabled')}</div>
+ <div class="card"><h3>✨ Låt en AI skriva frågorna</h3><p>1. Skriv vad quizet ska handla om.</p><input type="text" id="mtheme" maxlength="200" placeholder="Till exempel: fotboll, hundar och 90-talet, lagom för barn" value="${esc(M.theme)}" aria-label="Tema">
+  <p style="margin-top:10px">2. Kopiera texten och klistra in den i Claude eller en annan AI.</p>${MB('prompt','Kopiera texten till AI:n','y')}<textarea id="mprompt" readonly hidden aria-label="Text till AI:n" style="margin-top:8px"></textarea>
+  <p style="margin-top:12px">3. Klistra in hela svaret här.</p><textarea id="mpaste" aria-label="Svaret från AI:n" placeholder="Klistra in svaret här">${esc(M.paste)}</textarea><div class="row" style="margin-top:8px">${MB('import','Använd och börja','g')}${MB('imported','Titta igenom först','ghost')}</div></div>
+ <div class="card"><h3>✏️ Skriv eller ändra själv</h3><p class="muted">Facit syns i redigeraren. Koppla från tv:n först.</p><div class="row">${MB('edit','Ändra nuvarande quiz','ghost',Q.length?'':'disabled')}${MB('blank','Börja från tomt','ghost')}</div></div>
+ <div class="card"><h3>↺ Samma frågor en gång till</h3>${MB('again','Kör om samma quiz','ghost',Q.length?'':'disabled')}</div></div>`}
+function drawEditor(){const el=$('maker'),top=el.scrollTop;
+ el.innerHTML=`<div class="in"><div class="row" style="justify-content:space-between"><h2>Ändra frågorna</h2>${MB('back','← Tillbaka','ghost')}</div><p class="muted">Tryck på en fråga för att ändra den. Bokstaven som är grön är rätt svar.</p>
+ ${M.ed.map((q,i)=>`<details data-i="${i}" ${M.open.has(q)?'open':''}><summary>${i+1}. ${esc(q.q||'Ny fråga')}</summary><div class="ed">
+  ${q.imgs?'<p class="muted">Bildfråga. Bilderna går inte att ändra här, men frågan kan bytas ut eller tas bort.</p>':`<label>Typ<select data-f="type">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${q.type===k?'selected':''}>${v}</option>`).join('')}</select></label>`}
+  ${q.type==='bet'?`<label>Ämne som visas före frågan<input type="text" data-f="topic" maxlength="60" value="${esc(q.topic)}"></label>`:q.type==='mc'?`<label>Kategori<input type="text" data-f="cat" maxlength="40" value="${esc(q.cat)}"></label>`:''}
+  <label>Fråga<input type="text" data-f="q" maxlength="180" value="${esc(q.q)}"></label>
+  ${q.type==='closest'?`<label>Rätt svar (siffra)<input type="text" inputmode="decimal" data-f="a" value="${esc(q.a)}"></label><label>Enhet<input type="text" data-f="unit" maxlength="20" placeholder="år, meter, kg …" value="${esc(q.unit)}"></label>`:
+   q.opts.map((o,k)=>`<div class="op"><button type="button" data-m="ok" data-v="${k}" aria-pressed="${q.a===k}" aria-label="${L[k]} är rätt svar">${L[k]}</button><input type="text" data-f="o${k}" maxlength="60" value="${esc(o)}" aria-label="Alternativ ${L[k]}"></div>`).join('')}
+  <label>Skämt (valfritt)<input type="text" data-f="quip" maxlength="160" value="${esc(q.quip)}"></label><label>Fun fact (valfritt)<input type="text" data-f="fact" maxlength="220" value="${esc(q.fact)}"></label>
+  <div class="row">${MB('up','↑','ghost','aria-label="Flytta upp"')}${MB('down','↓','ghost','aria-label="Flytta ner"')}${BANK.fragor.length?MB('swap','🎲 Byt ut','ghost'):''}${MB('del','Ta bort','ghost')}</div></div></details>`).join('')}
+ <div class="row">${MB('add','+ Lägg till fråga','y')}</div><div id="mmsg" role="status"></div><div class="bar">${MB('save','Spara och börja ▶','g')}</div></div>`;el.scrollTop=top}
+const newQ=()=>({type:'mc',cat:'Fråga',topic:'',q:'',opts:['','','',''],a:0,unit:'',quip:'',fact:''});
+function aiPrompt(){const nc=slots(M.n,false).filter(t=>t==='closest').length;return`Skriv ett quiz på svenska om: ${M.theme.trim()||'blandade ämnen'}.
+Det spelas av en grupp med både barn och vuxna. Frågorna ska vara lagom svåra och roliga, och svaren måste stämma.
+Skriv ${M.n-nc} frågor med exakt 4 svarsalternativ, där bara ett är rätt, och ${nc} frågor där svaret är en siffra.
+Varje fråga ska ha ett kort snällt skämt och en kort intressant faktarad.
+Svara bara med JSON, i exakt det här formatet:
+[
+ {"kategori":"Djur","fråga":"Vilket är världens högsta djur?","alternativ":["Älgen","Giraffen","Elefanten","Strutsen"],"rätt":"Giraffen","skämt":"Skymmer alltid sikten på bio.","fakta":"Giraffen har sju halskotor, precis som vi."},
+ {"kategori":"Historia","fråga":"Vilket år sjönk Titanic?","svar":1912,"enhet":"år","skämt":"...","fakta":"..."}
+]`}
+function parseAI(txt){const i=txt.indexOf('['),j=txt.lastIndexOf(']');if(i<0||j<i)throw'Hittar inga frågor i texten. Klistra in hela svaret från AI:n, från [ till ].';
+ let raw=txt.slice(i,j+1),arr;try{arr=JSON.parse(raw)}catch{try{arr=JSON.parse(raw.replace(/,\s*([\]}])/g,'$1').replace(/[“”]/g,'"'))}catch{throw'Svaret gick inte att läsa. Be AI:n svara med bara JSON och försök igen.'}}
+ const mc=[],cl=[],bad=[];arr.forEach((x,k)=>{const g=(...n)=>{for(const a of n)if(x?.[a]!=null)return x[a]};const b={c:String(g('kategori','cat')||'Fråga').slice(0,40),q:String(g('fråga','fraga','q')||'').trim().slice(0,180),s:String(g('skämt','skamt','quip')||'').slice(0,160),f:String(g('fakta','fact')||'').slice(0,220)};
+  const al=g('alternativ','opts');if(Array.isArray(al)){const o=al.map(v=>String(v).trim().slice(0,60)),r=String(g('rätt','ratt')??'').trim();let ix=o.findIndex(v=>v.toLowerCase()===r.toLowerCase());if(ix<0&&/^[A-D]$/i.test(r))ix=L.indexOf(r.toUpperCase());
+   if(!b.q||o.length!==4||o.some(v=>!v)||new Set(o.map(v=>v.toLowerCase())).size!==4||ix<0||ix>3){bad.push(k+1);return}b.o=[o[ix],...o.filter((_,z)=>z!==ix)];mc.push(b)}
+  else{const n=g('svar','a');const v=typeof n==='number'?n:parseFloat(String(n??'').replace(/\s/g,'').replace(',','.'));if(!b.q||!isFinite(v)){bad.push(k+1);return}b.n=v;b.u=String(g('enhet','unit')||'').slice(0,20);cl.push(b)}});
+ if(mc.length<4)throw`Det behövs minst 4 frågor med fyra alternativ. Hittade ${mc.length}.`;
+ const n=mc.length+Math.min(cl.length,slots(mc.length+cl.length,false).filter(t=>t==='closest').length);return{qs:assemble(mc,cl,n,false),bad}}
+async function useQuiz(qs){if(M.busy)return;M.busy=true;try{await applyQuiz(qs,M.keep);markUsed(qs);M.paste='';closeMaker();toast(`Nytt quiz med ${qs.length} frågor är klart. Tryck på Starta quiz.`)}catch(e){mmsg('Kunde inte spara quizet: '+(e?.code||e?.message||e))}M.busy=false}
+$('maker').addEventListener('input',e=>{const t=e.target;if(t.id==='mtheme'){M.theme=t.value;return}if(t.id==='mpaste'){M.paste=t.value;return}if(t.id==='mkeep'){M.keep=t.checked;return}
+ const f=t.dataset.f;if(!f)return;const d=t.closest('details'),q=M.ed[+d.dataset.i];
+ if(f==='type'){q.type=t.value;if(q.type==='closest'){q.a='';q.unit??=''}else{if(!q.opts||q.opts.length!==4)q.opts=['','','',''];if(!(q.a>=0&&q.a<4&&Number.isInteger(q.a)))q.a=0;if(q.type==='bet')q.topic||=q.cat}q.cat=LBL[q.type]||'Fråga';M.open.add(q);drawEditor();return}
+ if(/^o\d$/.test(f))q.opts[+f[1]]=t.value;else q[f]=f==='a'?t.value.replace(/\s/g,'').replace(',','.'):t.value;
+ if(f==='q')d.querySelector('summary').textContent=`${+d.dataset.i+1}. ${t.value||'Ny fråga'}`});
+$('maker').addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.i==null||!M.ed)return;const q=M.ed[+d.dataset.i];d.open?M.open.add(q):M.open.delete(q)},true);
+$('maker').addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m,v=b.dataset.v,d=b.closest('details'),i=d?+d.dataset.i:-1,q=M.ed?.[i];
+ if(m==='close')closeMaker();
+ else if(m==='n'){M.n=+v;drawMaker()}
+ else if(m==='cat'){M.cats.has(v)?M.cats.delete(v):M.cats.add(v);drawMaker()}
+ else if(m==='draw'){const qs=drawQuiz(M.n,M.cats);if(qs.length<5)mmsg('För få frågor i de valda ämnena. Välj fler ämnen.');else useQuiz(qs)}
+ else if(m==='prompt'){const t=aiPrompt(),box=$('mprompt');box.hidden=false;box.value=t;try{await navigator.clipboard.writeText(t);mmsg('Texten är kopierad. Klistra in den i din AI.',true)}catch{box.focus();box.select();mmsg('Markera texten i rutan och kopiera den själv.')}}
+ else if(m==='import'||m==='imported'){try{const r=parseAI(M.paste);if(m==='import'&&!r.bad.length)useQuiz(r.qs);else{M.ed=r.qs;M.open.clear();drawEditor();$('maker').scrollTop=0;if(r.bad.length)mmsg('De här frågorna gick inte att läsa och hoppades över: '+r.bad.join(', ')+'.')}}catch(x){mmsg(typeof x==='string'?x:'Något gick fel när svaret lästes.')}}
+ else if(m==='edit'){try{M.ed=structuredClone(await getFull());M.open.clear();drawEditor();$('maker').scrollTop=0}catch{mmsg('Kunde inte hämta facit. Försök igen.')}}
+ else if(m==='blank'){const n=newQ();M.ed=[n];M.open=new Set([n]);drawEditor()}
+ else if(m==='again'){try{useQuiz(structuredClone(await getFull()))}catch{mmsg('Kunde inte hämta frågorna. Försök igen.')}}
+ else if(m==='back'){M.ed=null;drawMaker()}
+ else if(m==='ok'){q.a=+v;d.querySelectorAll('[data-m=ok]').forEach((x,k)=>x.setAttribute('aria-pressed',k===q.a))}
+ else if(m==='add'){const n=newQ();M.ed.push(n);M.open.add(n);drawEditor()}
+ else if(m==='del'){M.ed.splice(i,1);drawEditor()}
+ else if(m==='up'||m==='down'){const j=i+(m==='up'?-1:1);if(j<0||j>=M.ed.length)return;[M.ed[i],M.ed[j]]=[M.ed[j],M.ed[i]];drawEditor()}
+ else if(m==='swap'){const have=new Set(M.ed.map(x=>x.q)),c=q.type==='closest';const nb=pickFrom(BANK.fragor.filter(x=>!have.has(x.q)&&(c?x.n!=null:x.o&&(!M.cats||M.cats.has(x.c)))),1)[0];if(!nb)return;const nq=toQ(nb,c?'closest':q.type);if(q.cat==='⭐ Finalfråga')nq.cat=q.cat;M.ed[i]=nq;if(M.open.delete(q))M.open.add(nq);drawEditor()}
+ else if(m==='save'){const bad=M.ed.map((x,k)=>{const r=checkQ(x);return r&&`Fråga ${k+1}: ${r}`}).filter(Boolean);if(!M.ed.length)bad.push('Lägg till minst en fråga.');if(bad.length){mmsg(bad.join('\n'));return}
+  useQuiz(M.ed.map(x=>x.type==='closest'?{type:x.type,cat:x.cat,q:x.q,unit:x.unit||'',a:+x.a,quip:x.quip,fact:x.fact}:x))}
+});
 
 /* ================= START ================= */
 setInterval(tick,200);
