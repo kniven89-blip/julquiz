@@ -884,7 +884,12 @@ function picQ(){const n=9+Math.floor(Math.random()*4),up=Math.random()<.5,ok=Mat
  const mk=k=>g?['gifts',k,1+Math.floor(Math.random()*9000)]:['tree',k];const im=[0,1].map(i=>mk((i===ok)===up?n+1:n));
  return{type:'mc',cat:'Bildfråga',q:`I vilken bild finns det ${up?'flest':'FÄRST'} ${g?'paket':'julgranskulor'}?`,opts:['Bild A','Bild B'],a:ok,imgs:im,quip:'Någon räknade på fingrarna. Fingrarna tog slut.',fact:`Bild A har ${im[0][1]} och bild B har ${im[1][1]}.`}}
 function slots(n,pic){const s=Array(n).fill('mc');const put=(p,t)=>{let i=Math.min(n-2,Math.max(1,Math.round(p*n)-1));while(i<n-2&&s[i]!=='mc')i++;if(s[i]==='mc')s[i]=t};
- if(n>=5){if(pic)put(.25,'pic');put(.55,'closest');if(n>=10)put(.15,'closest');if(n>=18)put(.95,'closest');put(.35,'bet');if(n>=14)put(.85,'bet');put(.45,'heist');if(n>=14)put(.75,'heist')}return s}
+ if(n>=5){if(pic)put(.25,'pic');put(.55,'closest');if(n>=10)put(.15,'closest');if(n>=18)put(.95,'closest');mix(s)}return s}
+// rån och kvitt eller dubbelt: ungefär var femte fråga av vardera, på slumpade platser
+function mix(s){const n=s.length,free=s.map((t,i)=>t==='mc'&&i>0&&i<n-1?i:-1).filter(i=>i>0),k=Math.max(1,Math.round(n/5));
+ const list=Array.from({length:2*k},(_,i)=>i%2?'heist':'bet').slice(0,free.length);
+ for(let tries=0;tries<200;tries++){const r=[...s],pos=[...free].sort(()=>Math.random()-.5);list.forEach((t,i)=>r[pos[i]]=t);
+  if(tries>150||!r.some((t,i)=>i&&(t==='bet'||t==='heist')&&r[i-1]===t)){r.forEach((t,i)=>s[i]=t);return}}}
 function assemble(mc,cl,n,pic){mc=[...mc];cl=[...cl];const out=[];
  for(const t of slots(n,pic)){if(t==='pic'){out.push(picQ());continue}const b=t==='closest'&&cl.length?cl.shift():mc.shift()||cl.shift();if(b)out.push(toQ(b,t==='closest'?'mc':t))}
  const l=out.at(-1);if(l?.type==='mc'&&!l.imgs)l.cat='⭐ Finalfråga';return out}
