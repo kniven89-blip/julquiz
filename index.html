@@ -17,6 +17,9 @@ button{font:inherit;color:inherit;cursor:pointer;border:0}
 button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card{background:var(--card);border:1px solid rgba(242,193,78,.55);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.pctg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.pctg .opt{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:74px;gap:2px}.pctg .opt b{font-size:30px;width:auto;height:auto;border-radius:0;background:none;white-space:nowrap}.pctg .opt span{font-size:18px}
+.chips .chip[data-act]{cursor:pointer}
+.saved{display:flex;gap:8px;align-items:center;margin-top:8px}.saved span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
 </style>
 </head>
 <body class="player">
@@ -262,7 +265,7 @@ const isHost=!HOSTID;let view=isHost?'host':'player',ready=false,netOk=false,me=
 const BROKERS=['wss://broker.hivemq.com:8884/mqtt','wss://broker.emqx.io:8084/mqtt'];
 const rid=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>'abcdefghjkmnpqrstuvwxyz23456789'[b%31]).join('');
 let S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},closed:false,closedBy:null,t0:0};
-let P={},unsubP=null,subRound=null,lastHtml='',autoBusy=false,shownPod=0,heistTarget=null,joinErr='',thxT0=0;
+let P={},unsubP=null,subRound=null,lastHtml='',autoBusy=false,shownPod=0,heistTarget=null,leaveArm=false,joinErr='',thxT0=0;
 
 
 /* ================= AVATARER & HUVUDBONADER (v2) ================= */
@@ -385,7 +388,13 @@ let avSel='',hatSel='',joinStep=1,editing=false,joinName=ls.get('quiz_name')||''
 const A={ctx:null,musicOn:true,fxOn:true,loop:null,want:null};
 const mtof=n=>440*2**((n-69)/12);
 function aInit(){if(A.ctx)return true;try{const C=window.AudioContext||window.webkitAudioContext;A.ctx=new C();A.m=A.ctx.createGain();A.m.gain.value=.8;A.m.connect(A.ctx.destination);A.mus=A.ctx.createGain();A.mus.gain.value=.45;A.mus.connect(A.m);A.fx=A.ctx.createGain();A.fx.gain.value=.9;A.fx.connect(A.m);
- const b=A.ctx.createBuffer(1,A.ctx.sampleRate,A.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;A.nb=b;return true}catch{return false}}
+ const b=A.ctx.createBuffer(1,A.ctx.sampleRate,A.ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;A.nb=b;ambStart();return true}catch{return false}}
+// stillsam julstämning i bakgrunden på storbilden: mjuka ackord, bjällror och speldosetoner
+function ambStart(){const g=A.ctx.createGain();g.gain.value=0;g.connect(A.m);A.amb=g;const CH=[[48,55,64],[45,52,60],[41,48,57],[43,50,59]],PENT=[72,74,76,79,81,84];let t=0,i=0;
+ setInterval(()=>{const on=view==='host'&&A.musicOn;g.gain.setTargetAtTime(on?(A.loop?.3:1):0,A.ctx.currentTime,.4);if(!on||A.ctx.state!=='running')return;
+  if(t<A.ctx.currentTime)t=A.ctx.currentTime+.1;
+  while(t<A.ctx.currentTime+.6){if(i%8===0)CH[(i/8)%CH.length].forEach(n=>tone(g,mtof(n),t,5.2,'sine',.035,1.4));
+   noise(g,t,.09,.012,8000);if(i%2===0&&Math.random()<.55)bell(g,PENT[Math.floor(Math.random()*PENT.length)],t+.05,2.2,.045);t+=.6;i++}},200)}
 const now=()=>A.ctx.currentTime;
 function tone(dst,f,t,dur,type='sine',vol=.3,att=.004){const o=A.ctx.createOscillator(),g=A.ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dst);o.start(t);o.stop(t+dur+.05);return o}
 function bell(dst,n,t,dur=1.2,vol=.22){const f=mtof(n);tone(dst,f,t,dur,'sine',vol);tone(dst,f*2.01,t,dur*.5,'sine',vol*.35);tone(dst,f*3.98,t,dur*.22,'sine',vol*.12)}
@@ -433,6 +442,7 @@ const pname=id=>(P[id]?.name)||'Någon';
 function active(){return['countdown','question','bet','heist','heistintro'].includes(S.phase)}
 
 /* ================= POÄNG ================= */
+const PCT=[25,50,75,100];const robPct=k=>PCT.includes(+k)?+k:100;
 function calc(){
  const ids=Object.keys(P).filter(id=>!S.dq?.[id]);
  const tot={},last={},res={},rob={};ids.forEach(id=>{tot[id]=0;last[id]=0});
@@ -456,7 +466,7 @@ function calc(){
   if(q.type==='heist'){
    const robber=ids.filter(id=>r[id].k==='right').sort((a,b)=>r[a].ms-r[b].ms)[0]||null;
    const h=robber&&P[robber].heist?.[qi];let out={robber};
-   if(h){if(h.kind==='mercy')out.mercy=true;else if(h.target in tot&&h.target!==robber){const v=Math.max(0,tot[h.target]),amt=h.kind==='all'?v:Math.min(500,v);tot[h.target]-=amt;tot[robber]+=amt;last[h.target]-=amt;last[robber]+=amt;out={robber,target:h.target,kind:h.kind,amt}}}
+   if(h){if(h.kind==='mercy')out.mercy=true;else if(h.target in tot&&h.target!==robber){const v=Math.max(0,tot[h.target]),pct=robPct(h.kind),amt=Math.round(v*pct/100);tot[h.target]-=amt;tot[robber]+=amt;last[h.target]-=amt;last[robber]+=amt;out={robber,target:h.target,pct,amt,rnd:!!h.rnd}}}
    rob[qi]=out;
   }
   res[qi]=r;
@@ -510,6 +520,7 @@ function onMsg(m){
  if(m.t==='hello'){if(m.need&&Q.length&&Date.now()-lastQ>1500)pubQuiz();if(first){render();broadcast()}return}
  if(m.t==='join'){const name=clean(m.name,24);if(!name)return;P[pid]={...(p||{answers:{},bets:{},heist:{}}),round:S.round,name,av:AV[m.av]?m.av:'snogubbe',hat:HAT[m.hat]?m.hat:'',joined:p?.joined||Date.now()};changed();return}
  if(!p)return;
+ if(m.t==='leave'){delete P[pid];seen.delete(pid);changed();return}
  if(m.t==='ans'&&m.qi===S.qi&&(S.phase==='question'||S.phase==='bet')&&!(S.qi in (S.revealed||{}))){
   if(p.answers?.[S.qi]){changed();return}
   const lim=LIM(q),hostMs=Date.now()-S.t0;if(S.closed&&Date.now()-(S.closedAt||0)>4000)return;
@@ -519,14 +530,14 @@ function onMsg(m){
  if(m.t==='bet'&&S.phase==='bet'&&m.qi===S.qi){p.bets={...p.bets,[S.qi]:!!m.go};changed();return}
  if(m.t==='bet'){changed();return}
  if(m.t==='heist'&&S.phase==='heist'&&m.qi===S.qi&&!p.heist?.[S.qi]){const r=calc().rob[S.qi];if(r?.robber!==pid)return;
-  const h=m.kind==='mercy'?{kind:'mercy'}:{target:clean(m.target,20),kind:m.kind==='all'?'all':'500'};if(h.kind!=='mercy'&&!(h.target in P))return;
+  const h=m.kind==='mercy'?{kind:'mercy'}:{target:clean(m.target,20),kind:String(robPct(m.kind)),rnd:!!m.rnd};if(h.kind!=='mercy'&&!(h.target in P))return;
   p.heist={...p.heist,[S.qi]:h};changed();SFX.cash();return}
 }
 // ---- spelare
 function startPlayer(){
  me=ls.get('jq_pid_'+HOSTID);if(!/^[a-z0-9]{6,20}$/.test(me||'')){me=rid(10);ls.set('jq_pid_'+HOSTID,me)}
  const b=+(new URLSearchParams(location.search).get('b')||0);netT0=Date.now();netMsg='Ansluter till servern…';
- mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t==='q'&&Array.isArray(m.qs)){QZ[m.id]=m.qs;if(gotState){Q=QZ[S.quiz]||[];lastHtml='';render()}return}if(m?.t!=='st')return;if(m.ts&&m.ts<lastTs)return;lastTs=m.ts||0;P=m.P||{};lastRound=m.S?.round||1;srvHasMe=!!P[me];if(!P[me]&&localMe&&pend.some(x=>x.o.t==='join'))P[me]=JSON.parse(JSON.stringify(localMe));mergeMine();gotState=true;ready=true;netOk=true;commit(m.S);flush()},()=>{mq.subscribe(base()+'/quiz');mq.subscribe(base()+'/state',()=>hello());netMsg='Ansluten – letar efter tv:n…'});
+ mq=mkClient(BROKERS[b]||BROKERS[0],(t,m)=>{if(m?.t==='q'&&Array.isArray(m.qs)){QZ[m.id]=m.qs;if(gotState){Q=QZ[S.quiz]||[];lastHtml='';render()}return}if(m?.t!=='st')return;if(m.ts&&m.ts<lastTs)return;lastTs=m.ts||0;P=m.P||{};lastRound=m.S?.round||1;srvHasMe=!!P[me];if(pend.some(x=>x.o.t==='leave'))delete P[me];if(!P[me]&&localMe&&pend.some(x=>x.o.t==='join'))P[me]=JSON.parse(JSON.stringify(localMe));mergeMine();gotState=true;ready=true;netOk=true;commit(m.S);flush()},()=>{mq.subscribe(base()+'/quiz');mq.subscribe(base()+'/state',()=>hello());netMsg='Ansluten – letar efter tv:n…'});
  let hc=0;setInterval(()=>{hc++;if(!gotState||!Q.length||hc%5===0)hello();if(!gotState)render()},3000);
  setTimeout(()=>{ready=true;render()},2500);
 }
@@ -536,11 +547,12 @@ function saveMine(o){try{localStorage.setItem(mineKey(),JSON.stringify(o))}catch
 function m_round(){return lastRound}
 let lastRound=1;
 function mergeMine(){const p=P[me];if(!p)return;const mine=loadMine();if(mine.round!==(m_round()))return;for(const k in mine.a||{})if(!p.answers?.[k]||p.answers[k].done)p.answers={...p.answers,[k]:{...mine.a[k],done:p.answers?.[k]?1:0}};for(const k in mine.b||{})if(p.bets?.[k]===undefined)p.bets={...p.bets,[k]:mine.b[k]}}
-function confirmed(o){const p=P[me];if(!p)return false;if(o.t==='join')return srvHasMe&&p.name===o.name&&p.av===o.av&&(p.hat||'')===(o.hat||'');if(o.t==='ans')return !!p.answers?.[o.qi]?.done||(o.qi in (S.revealed||{}));if(o.t==='bet')return p.bets?.[o.qi]===o.go;if(o.t==='heist')return !!p.heist?.[o.qi];return true}
+function confirmed(o){if(o.t==='leave')return !srvHasMe;const p=P[me];if(!p)return false;if(o.t==='join')return srvHasMe&&p.name===o.name&&p.av===o.av&&(p.hat||'')===(o.hat||'');if(o.t==='ans')return !!p.answers?.[o.qi]?.done||(o.qi in (S.revealed||{}));if(o.t==='bet')return p.bets?.[o.qi]===o.go;if(o.t==='heist')return !!p.heist?.[o.qi];return true}
+async function leave(){pend=pend.filter(x=>x.o.t!=='join');pend.push({o:{t:'leave'},n:0});pub(base()+'/up',{t:'leave',pid:me},false,1);delete P[me];localMe=null;hadMe=false;joinStep=1;avSel='';hatSel='';editing=false;lastHtml='';render()}
 function flush(){pend=pend.filter(x=>!confirmed(x.o)&&x.n<15)}
 setInterval(()=>{if(isHost)return;flush();for(const x of pend){if(pub(base()+'/up',{...x.o,pid:me},false,1))x.n++}},1500);
 function hello(){pub(base()+'/up',{t:'hello',pid:me,need:Q.length?0:1})}
-function send(o){if(o.t==='ans'||o.t==='bet'){const m=loadMine();if(m.round!==S.round){m.round=S.round;m.a={};m.b={}}if(o.t==='ans')m.a={...m.a,[o.qi]:{c:o.c,ms:o.ms}};else m.b={...m.b,[o.qi]:o.go};saveMine(m)}
+function send(o){if(o.t==='join')pend=pend.filter(x=>x.o.t!=='leave');if(o.t==='ans'||o.t==='bet'){const m=loadMine();if(m.round!==S.round){m.round=S.round;m.a={};m.b={}}if(o.t==='ans')m.a={...m.a,[o.qi]:{c:o.c,ms:o.ms}};else m.b={...m.b,[o.qi]:o.go};saveMine(m)}
  pend=pend.filter(x=>!(x.o.t===o.t&&x.o.qi===o.qi));pend.push({o,n:0});const ok=pub(base()+'/up',{...o,pid:me},false,1);if(!ok)toast('Svaret sparas och skickas så fort kontakten är tillbaka…');return true}
 function commit(n){
  const o=S;S={round:1,phase:'lobby',qi:0,revealed:{},podium:0,dq:{},...n};
@@ -654,7 +666,7 @@ function hostHeist(c){
  const h=c.rob[S.qi]||{};
  let msg;if(!h.robber)msg='Ingen svarade rätt – alla klarade sig den här gången! 😅';
  else if(h.mercy)msg=`${esc(pname(h.robber))} visade nåd 😇`;
- else if(h.target)msg=`${pav(h.robber,56)} ${esc(pname(h.robber))} rånade ${pav(h.target,56)} ${esc(pname(h.target))} på ${h.kind==='all'?'ALLT – ':''}${nf(h.amt)} p! 💰`;
+ else if(h.target)msg=`${pav(h.robber,56)} ${esc(pname(h.robber))} rånade ${pav(h.target,56)} ${esc(pname(h.target))} på ${h.pct===100?'ALLT':h.pct+' %'} – ${nf(h.amt)} p! 💰${h.rnd?' <small>🎲 Lotten valde offret.</small>':''}`;
  else msg=`${esc(pname(h.robber))} var snabbast och väljer nu sitt offer i mobilen… 😈`;
  return`<div class="heist">${robberSvg(280)}<div><span class="pill">🚨 Rånet</span><div class="bubble" style="margin-top:14px">${msg}</div></div></div>`;
 }
@@ -669,7 +681,7 @@ function renderHost(){
   const ids=Object.keys(P).filter(id=>!S.dq?.[id]);
   h=`<div class="lobby"><div><h1>Julquizet ${YEAR}</h1><p style="font-size:22px;font-weight:600;margin:10px 0 0">Ta fram mobilen, scanna koden och skriv ditt namn!</p>
   <div class="qrbox card"><div id="qr"></div><div><div class="an" style="font-size:28px;color:var(--gold)">Scanna & var med</div><p style="margin:4px 0">Ingen app eller inloggning behövs. Var på samma wifi som tv:n.</p><div class="url">${esc(joinUrl())}</div><p style="margin:6px 0 0;font-weight:700;color:${netOk?'#7ee2a2':'#ff8a8c'}">${netOk?`● Redo – ${online()} mobiler anslutna`:'● '+esc(netMsg)}</p></div></div></div>
-  <div><div class="an" style="font-size:34px;margin-bottom:12px">${ids.length} ${ids.length===1?'spelare':'spelare'} är med</div><div class="chips">${ids.map(id=>`<span class="chip${here(id)?'':' away'}">${pav(id,62)}${esc(pname(id))}</span>`).join('')||'<span class="muted">Väntar på de första…</span>'}</div></div></div>`;
+  <div><div class="an" style="font-size:34px;margin-bottom:12px">${ids.length} ${ids.length===1?'spelare':'spelare'} är med</div><div class="chips">${ids.map(id=>`<span class="chip${here(id)?'':' away'}" data-act="players" title="Ta bort eller diska">${pav(id,62)}${esc(pname(id))}</span>`).join('')||'<span class="muted">Väntar på de första…</span>'}</div></div></div>`;
  }else if(ph==='countdown')h=`<div class="center"><div><div class="an" style="font-size:40px;color:var(--frost)">Första frågan om…</div><div id="cdn" class="big" style="font-size:340px"></div></div></div>`;
  else if(ph==='bet'){const q=Q[S.qi];const chosen=c.ids.filter(id=>P[id].bets?.[S.qi]!==undefined).length,go=c.ids.filter(id=>P[id].bets?.[S.qi]===true).length;
   h=`<div class="center"><div><span class="pill">💣 Kvitt eller dubbelt</span><h1 style="font-size:104px;margin:16px 0;color:var(--gold)">${esc(q.topic||'')}</h1><p style="font-size:24px;font-weight:600;max-width:900px;margin:0 auto">Rätt = potten dubblas (eller +500 om du står på noll/minus). Fel = potten nollas (eller −250). Välj i mobilen: <b>Jag kör!</b> eller <b>Står över</b>.</p><p class="an" style="font-size:30px;color:var(--frost);margin-top:20px">${chosen}/${c.ids.length} har valt · ${go} kör 🔥</p></div></div>`}
@@ -721,7 +733,7 @@ function renderPlayer(){
  }else{
   const tot=c.tot[me]??0,dq=S.dq?.[me];
   const top=`<div class="ph" style="align-items:center"><span>${pav(me,30)} ${esc(mine.name)}${dq?' · diskad':''}</span><span>${nf(tot)} p</span></div>`;
-  if(ph==='lobby')h=top+`<div class="center" style="min-height:55vh"><div><div>${pav(me,130)}</div><h1 style="font-size:40px;color:var(--gold)">Du är med! 🎉</h1><p style="font-size:18px">Titta på storbilden – quizet startar snart.</p><button type="button" class="btn ghost" data-edit="1" style="margin-top:14px">Byt namn eller avatar</button></div></div>`;
+  if(ph==='lobby')h=top+`<div class="center" style="min-height:55vh"><div><div>${pav(me,130)}</div><h1 style="font-size:40px;color:var(--gold)">Du är med! 🎉</h1><p style="font-size:18px">Titta på storbilden – quizet startar snart.</p><button type="button" class="btn ghost" data-edit="1" style="margin-top:14px">Byt namn eller avatar</button><br><button type="button" class="btn ghost" data-leave style="margin-top:10px">${leaveArm?'Tryck igen för att lämna':'Lämna quizet'}</button></div></div>`;
   else if(!q&&['bet','heistintro','question','reveal','heist'].includes(ph))h=top+'<div class="center" style="min-height:55vh"><p style="font-size:20px;font-weight:700">Hämtar frågan…</p></div>';
   else if(ph==='countdown')h=top+`<div class="center" style="min-height:55vh"><div><p class="an" style="font-size:22px">Första frågan om…</p><div id="cdn" class="big" style="font-size:140px"></div></div></div>`;
   else if(ph==='bet'){const b=mine.bets?.[S.qi];
@@ -731,13 +743,15 @@ function renderPlayer(){
   else if(ph==='question')h=top+playerQ(q,mine);
   else if(ph==='reveal')h=top+playerReveal(q,mine,c);
   else if(ph==='heist'){const r=c.rob[S.qi]||{};
-   if(r.robber===me&&!mine.heist?.[S.qi]){const others=c.rank.filter(id=>id!==me);
-    h=top+`<h2 style="font-size:32px;color:var(--gold)">Du var snabbast! 😈</h2><p>Välj vem du vill råna:</p><div class="plist">${others.map(id=>`<button type="button" data-tg="${esc(id)}" class="${heistTarget===id?'sel':''}"><span>${pav(id,26)} ${esc(pname(id))}</span><span>${nf(c.tot[id])} p</span></button>`).join('')}</div>
-    ${heistTarget?`<div class="popts" style="margin-top:12px"><button type="button" class="opt o1" data-rob="500"><b>💰</b><span>Råna 500 p</span></button><button type="button" class="opt o0" data-rob="all"><b>💣</b><span>Råna ALLT (${nf(Math.max(0,c.tot[heistTarget]||0))} p)</span></button></div>`:''}
+   if(r.robber===me&&!mine.heist?.[S.qi]){const others=c.rank.filter(id=>id!==me);if(heistTarget!=='*'&&!others.includes(heistTarget))heistTarget=null;
+    const rnd=heistTarget==='*',v=rnd?0:Math.max(0,c.tot[heistTarget]||0);
+    h=top+`<h2 style="font-size:32px;color:var(--gold)">Du var snabbast! 😈</h2>
+    ${heistTarget?`<p style="font-weight:700">Hur mycket tar du av ${rnd?'det slumpade offret':esc(pname(heistTarget))}?</p><div class="pctg">${PCT.map((p,i)=>`<button type="button" class="opt o${[2,1,3,0][i]}" data-rob="${p}"><b>${p} %</b><span>${rnd?'':nf(Math.round(v*p/100))+' p'}</span></button>`).join('')}</div>`:'<p>Välj vem du vill råna, eller låt slumpen bestämma:</p>'}
+    <div class="plist" style="margin-top:12px"><button type="button" data-tg="*" class="${rnd?'sel':''}"><span>🎲 Slumpa vem</span><span></span></button>${others.map(id=>`<button type="button" data-tg="${esc(id)}" class="${heistTarget===id?'sel':''}"><span>${pav(id,26)} ${esc(pname(id))}</span><span>${nf(c.tot[id])} p</span></button>`).join('')}</div>
     <button type="button" class="btn ghost" style="width:100%;margin-top:12px" data-rob="mercy">Visa nåd 😇</button>`}
    else{let m;if(!r.robber)m='Ingen svarade rätt – alla klarade sig!';else if(r.mercy)m=`${esc(pname(r.robber))} visade nåd 😇`;else if(r.target)m=r.target===me?`Du blev rånad på ${nf(r.amt)} p av ${esc(pname(r.robber))}! 😱`:r.robber===me?`Du rånade ${esc(pname(r.target))} på ${nf(r.amt)} p! 💰`:`${esc(pname(r.robber))} rånade ${esc(pname(r.target))} på ${nf(r.amt)} p!`;else m=`${esc(pname(r.robber))} väljer sitt offer… 😈`;
     h=top+`<div style="text-align:center">${robberSvg(150)}<h2 style="font-size:28px">${m}</h2></div>`}}
-  else if(ph==='scores'){const pl=1+c.rank.filter(x=>c.tot[x]>tot).length;h=top+`<div class="rbox ok" style="background:var(--card);border:1px solid var(--gold)"><p class="an" style="font-size:20px">Din placering</p><h2 style="font-size:64px;color:var(--gold)">${dq?'–':pl+'.'}</h2><p>${nf(tot)} p av ${c.rank.length} spelare</p></div>`+c.rank.slice(0,5).map((id,i)=>`<div class="ph" style="font-size:16px"><span>${1+c.rank.filter(x=>c.tot[x]>c.tot[id]).length}. ${pav(id,24)} ${esc(pname(id))}</span><span>${nf(c.tot[id])}</span></div>`).join('')}
+  else if(ph==='scores'){const pl=1+c.rank.filter(x=>c.tot[x]>tot).length;h=top+`<div class="rbox ok" style="background:var(--card);border:1px solid var(--gold)"><p class="an" style="font-size:20px">Din placering</p><h2 style="font-size:64px;color:var(--gold)">${dq?'–':pl+'.'}</h2><p>${nf(tot)} p av ${c.rank.length} spelare</p></div>`+c.rank.slice(0,5).map((id,i)=>`<div class="ph" style="font-size:16px"><span>${1+c.rank.filter(x=>c.tot[x]>c.tot[id]).length}. ${pav(id,24)} ${esc(pname(id))}</span><span>${nf(c.tot[id])}</span></div>`).join('');h+=`<div style="text-align:center"><button type="button" class="btn ghost" data-leave style="margin-top:16px">${leaveArm?'Tryck igen för att lämna':'Lämna quizet'}</button></div>`}
   else if(ph==='bye'){const pl=1+c.rank.filter(x=>c.tot[x]>tot).length;h=top+`<div style="text-align:center;padding-top:5vh"><div style="font-size:70px">🎄</div><h1 style="font-size:54px;color:var(--gold)">God jul!</h1><h2 style="font-size:28px;color:var(--frost)">&amp; gott nytt år</h2><div style="margin:18px 0">${pav(me,120)}</div><p style="font-size:20px;font-weight:700">Du kom på plats ${pl} med ${nf(tot)} p</p><p class="muted">Tack för att du var med!</p></div>`}
   else if(ph==='end'){const r=c.rank;h=top+`<h2 style="font-size:36px;color:var(--gold);text-align:center">🏆 Prispallen</h2>`+[3,2,1].filter(pl=>S.podium>=4-pl).map(pl=>`<div class="rbox ${pl===1?'ok':'gray'}" style="${pl===1?'background:linear-gradient(90deg,#b8860b,var(--gold));color:#2a1a00':''}"><p class="an">${pl}:a plats</p>${r[pl-1]?pav(r[pl-1],70):''}<h2>${esc(r[pl-1]?pname(r[pl-1]):'–')}</h2></div>`).join('')+(S.podium<3?'<p style="text-align:center">🥁 Håll i er…</p>':'')}
  }
@@ -782,7 +796,7 @@ function render(){
 
 /* ================= HÄNDELSER ================= */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-step],[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-rm],[data-edit],[data-zoom],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
+ const t=e.target.closest('[data-step],[data-av],[data-hat],[data-act],[data-a],[data-bet],[data-tg],[data-rob],[data-dq],[data-rm],[data-edit],[data-zoom],[data-leave],#viewbtn,#sound,#zoom,#ovl');if(!t)return;
  if(t.id==='zoom'){t.style.display='none';return}
  if(t.id==='ovl'&&e.target===t){t.style.display='none';return}
  if(t.id==='sound'){aInit();try{await A.ctx.resume()}catch{}render();if(S.phase==='lobby')playLoop('lobby');else if(S.phase==='bye')playLoop('calm');else if(S.phase==='question'&&!S.closed)playLoop('stress');return}
@@ -794,6 +808,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.rm){await dropPlayers([t.dataset.rm]);showPlayers();return}
  if(t.dataset.edit){editing=t.dataset.edit==='1';joinStep=1;joinErr='';if(editing){joinName=P[me]?.name||joinName;avSel=P[me]?.av||'';hatSel=P[me]?.hat||''}lastHtml='';render();return}
  if(t.dataset.dq){toggleDq(t.dataset.dq);return}
+ if(t.dataset.leave!==undefined){if(isHost||!me)return;if(!leaveArm){leaveArm=true;render();setTimeout(()=>{leaveArm=false;render()},4000);return}leaveArm=false;await leave();return}
  const act=t.dataset.act;
  if(act){if(!A.ctx){aInit();try{await A.ctx.resume()}catch{}}
   if(act==='start'){if(!Q.length){toast('Välj frågor först under Nytt quiz.');openMaker();return}setS({phase:'countdown',t0:Date.now(),qi:0,closed:false})}
@@ -819,9 +834,10 @@ document.addEventListener('click',async e=>{
  if(t.dataset.a!==undefined){if(P[me]?.answers?.[S.qi]||S.phase!=='question'||S.closed)return;
   if(send({t:'ans',qi:S.qi,c:+t.dataset.a,ms:Date.now()-qStartLocal()})){P[me].answers={...P[me].answers,[S.qi]:{c:+t.dataset.a,ms:0}};render()}return}
  if(t.dataset.bet!==undefined){if(S.phase!=='bet')return;const go=t.dataset.bet==='1';if(send({t:'bet',qi:S.qi,go})){P[me].bets={...P[me].bets,[S.qi]:go};render()}return}
- if(t.dataset.tg){heistTarget=t.dataset.tg;render();return}
+ if(t.dataset.tg){heistTarget=t.dataset.tg;render();scrollTo(0,0);return}
  if(t.dataset.rob){const k=t.dataset.rob;if(k!=='mercy'&&!heistTarget)return;
-  if(send({t:'heist',qi:S.qi,kind:k,target:heistTarget})){P[me].heist={...P[me].heist,[S.qi]:{kind:k,target:heistTarget}};render();SFX.cash()}return}
+  let tg=heistTarget,rnd=tg==='*';if(rnd&&k!=='mercy'){const c=calc(),o=c.rank.filter(id=>id!==me),r=o.filter(id=>c.tot[id]>0),l=r.length?r:o;tg=l[Math.floor(Math.random()*l.length)];if(!tg)return}
+  if(send({t:'heist',qi:S.qi,kind:k,target:tg,rnd})){P[me].heist={...P[me].heist,[S.qi]:{kind:k,target:tg,rnd}};render();SFX.cash()}return}
 });
 document.addEventListener('submit',e=>{
  e.preventDefault();if(isHost||!me)return;if(!A.ctx){aInit();try{A.ctx.resume()}catch{}}
@@ -884,6 +900,11 @@ function checkQ(q){if(!String(q.q||'').trim())return'frågan är tom';
  if(new Set(o).size!==need)return'två alternativ är likadana';return q.a>=0&&q.a<need?'':'rätt svar är inte markerat'}
 
 /* ================= QUIZMAKAREN (bara värden) ================= */
+const loadSaved=()=>{try{const a=JSON.parse(ls.get('jq_saved')||'[]');return Array.isArray(a)?a:[]}catch{return[]}};
+const storeSaved=a=>ls.set('jq_saved',JSON.stringify(a.slice(0,40)));
+function saveQuiz(qs){const key=String(hash(qs.map(q=>q.q).join('|'))),d=new Date(),name=M.theme.trim()||'Eget quiz '+d.getDate()+'/'+(d.getMonth()+1);
+ storeSaved([{id:key,name:String(name).slice(0,60),qs},...loadSaved().filter(x=>x.id!==key)])}
+function savedCard(){const a=loadSaved();return a.length?`<div class="card"><h3>📚 Sparade quiz (${a.length})</h3><p class="muted">Sparade på den här enheten. Kostar inget att spela igen.</p>${a.map(x=>`<div class="saved"><span>${esc(x.name)} · ${x.qs.length} frågor</span>${MB('play','Spela','g',`data-v="${esc(x.id)}"`)}${MB('forget',M.forget===x.id?'Säker?':'Ta bort','ghost',`data-v="${esc(x.id)}"`)}</div>`).join('')}</div>`:''}
 const M={n:20,keep:true,cats:null,ed:null,open:new Set(),theme:'',paste:'',busy:false};
 const MB=(m,t,c='',x='')=>`<button type="button" class="btn ${c}" data-m="${m}" ${x}>${t}</button>`;
 function mmsg(t,ok){const e=$('mmsg');if(e){e.textContent=t;e.className=ok?'ok':'';if(t)e.scrollIntoView({block:'nearest'})}}
@@ -898,6 +919,7 @@ function drawMaker(){const el=$('maker');if(M.ed)return drawEditor();
   <div class="row" style="margin-bottom:10px">${[10,15,20].map(n=>`<button type="button" class="tag" data-m="n" data-v="${n}" aria-pressed="${M.n===n}">${n} frågor</button>`).join('')}</div>
   <div class="row">${all.map(c=>`<button type="button" class="tag" data-m="cat" data-v="${esc(c)}" aria-pressed="${M.cats.has(c)}">${esc(c)}</button>`).join('')}</div>
   <p class="muted" style="margin-top:10px">${left} frågor kvar som ni inte har fått i de valda ämnena.</p>${MB('draw','Slumpa och börja 🎲','g',M.cats.size?'':'disabled')}</div>
+ ${savedCard()}
  <div class="card"><h3>✨ Låt en AI skriva frågorna</h3><p>1. Skriv vad quizet ska handla om.</p><input type="text" id="mtheme" maxlength="200" placeholder="Till exempel: fotboll, hundar och 90-talet, lagom för barn" value="${esc(M.theme)}" aria-label="Tema">
   <p style="margin-top:10px">2. Kopiera texten och klistra in den i Claude eller en annan AI.</p>${MB('prompt','Kopiera texten till AI:n','y')}<textarea id="mprompt" readonly hidden aria-label="Text till AI:n" style="margin-top:8px"></textarea>
   <p style="margin-top:12px">3. Klistra in hela svaret här.</p><textarea id="mpaste" aria-label="Svaret från AI:n" placeholder="Klistra in svaret här">${esc(M.paste)}</textarea><div class="row" style="margin-top:8px">${MB('import','Använd och börja','g')}${MB('imported','Titta igenom först','ghost')}</div></div>
@@ -932,7 +954,7 @@ function parseAI(txt){const i=txt.indexOf('['),j=txt.lastIndexOf(']');if(i<0||j<
   else{const n=g('svar','a');const v=typeof n==='number'?n:parseFloat(String(n??'').replace(/\s/g,'').replace(',','.'));if(!b.q||!isFinite(v)){bad.push(k+1);return}b.n=v;b.u=String(g('enhet','unit')||'').slice(0,20);cl.push(b)}});
  if(mc.length<4)throw`Det behövs minst 4 frågor med fyra alternativ. Hittade ${mc.length}.`;
  const n=mc.length+Math.min(cl.length,slots(mc.length+cl.length,false).filter(t=>t==='closest').length);return{qs:assemble(mc,cl,n,false),bad}}
-async function useQuiz(qs){if(M.busy)return;M.busy=true;try{await applyQuiz(qs,M.keep);markUsed(qs);M.paste='';closeMaker();toast(`Nytt quiz med ${qs.length} frågor är klart. Tryck på Starta quiz.`)}catch(e){mmsg('Kunde inte spara quizet: '+(e?.code||e?.message||e))}M.busy=false}
+async function useQuiz(qs,save){if(M.busy)return;M.busy=true;try{if(save)saveQuiz(qs);await applyQuiz(qs,M.keep);markUsed(qs);M.paste='';closeMaker();toast(`Nytt quiz med ${qs.length} frågor är klart. Tryck på Starta quiz.`)}catch(e){mmsg('Kunde inte spara quizet: '+(e?.code||e?.message||e))}M.busy=false}
 $('maker').addEventListener('input',e=>{const t=e.target;if(t.id==='mtheme'){M.theme=t.value;return}if(t.id==='mpaste'){M.paste=t.value;return}if(t.id==='mkeep'){M.keep=t.checked;return}
  const f=t.dataset.f;if(!f)return;const d=t.closest('details'),q=M.ed[+d.dataset.i];
  if(f==='type'){q.type=t.value;if(q.type==='closest'){q.a='';q.unit??=''}else{if(!q.opts||q.opts.length!==4)q.opts=['','','',''];if(!(q.a>=0&&q.a<4&&Number.isInteger(q.a)))q.a=0;if(q.type==='bet')q.topic||=q.cat}q.cat=LBL[q.type]||'Fråga';M.open.add(q);drawEditor();return}
@@ -940,12 +962,14 @@ $('maker').addEventListener('input',e=>{const t=e.target;if(t.id==='mtheme'){M.t
  if(f==='q')d.querySelector('summary').textContent=`${+d.dataset.i+1}. ${t.value||'Ny fråga'}`});
 $('maker').addEventListener('toggle',e=>{const d=e.target;if(d.dataset?.i==null||!M.ed)return;const q=M.ed[+d.dataset.i];d.open?M.open.add(q):M.open.delete(q)},true);
 $('maker').addEventListener('click',async e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m,v=b.dataset.v,d=b.closest('details'),i=d?+d.dataset.i:-1,q=M.ed?.[i];
- if(m==='close')closeMaker();
+ if(m==='play'){const x=loadSaved().find(x=>x.id===v);if(x)useQuiz(structuredClone(x.qs))}
+ else if(m==='forget'){if(M.forget===v){storeSaved(loadSaved().filter(x=>x.id!==v));M.forget=null}else M.forget=v;drawMaker()}
+ else if(m==='close')closeMaker();
  else if(m==='n'){M.n=+v;drawMaker()}
  else if(m==='cat'){M.cats.has(v)?M.cats.delete(v):M.cats.add(v);drawMaker()}
  else if(m==='draw'){const qs=drawQuiz(M.n,M.cats);if(qs.length<5)mmsg('För få frågor i de valda ämnena. Välj fler ämnen.');else useQuiz(qs)}
  else if(m==='prompt'){const t=aiPrompt(),box=$('mprompt');box.hidden=false;box.value=t;try{await navigator.clipboard.writeText(t);mmsg('Texten är kopierad. Klistra in den i din AI.',true)}catch{box.focus();box.select();mmsg('Markera texten i rutan och kopiera den själv.')}}
- else if(m==='import'||m==='imported'){try{const r=parseAI(M.paste);if(m==='import'&&!r.bad.length)useQuiz(r.qs);else{M.ed=r.qs;M.open.clear();drawEditor();$('maker').scrollTop=0;if(r.bad.length)mmsg('De här frågorna gick inte att läsa och hoppades över: '+r.bad.join(', ')+'.')}}catch(x){mmsg(typeof x==='string'?x:'Något gick fel när svaret lästes.')}}
+ else if(m==='import'||m==='imported'){try{const r=parseAI(M.paste);if(m==='import'&&!r.bad.length)useQuiz(r.qs,true);else{M.ed=r.qs;M.open.clear();drawEditor();$('maker').scrollTop=0;if(r.bad.length)mmsg('De här frågorna gick inte att läsa och hoppades över: '+r.bad.join(', ')+'.')}}catch(x){mmsg(typeof x==='string'?x:'Något gick fel när svaret lästes.')}}
  else if(m==='edit'){try{M.ed=structuredClone(await getFull());M.open.clear();drawEditor();$('maker').scrollTop=0}catch{mmsg('Kunde inte hämta facit. Försök igen.')}}
  else if(m==='blank'){const n=newQ();M.ed=[n];M.open=new Set([n]);drawEditor()}
  else if(m==='again'){try{useQuiz(structuredClone(await getFull()))}catch{mmsg('Kunde inte hämta frågorna. Försök igen.')}}
@@ -956,7 +980,7 @@ $('maker').addEventListener('click',async e=>{const b=e.target.closest('[data-m]
  else if(m==='up'||m==='down'){const j=i+(m==='up'?-1:1);if(j<0||j>=M.ed.length)return;[M.ed[i],M.ed[j]]=[M.ed[j],M.ed[i]];drawEditor()}
  else if(m==='swap'){const have=new Set(M.ed.map(x=>x.q)),c=q.type==='closest';const nb=pickFrom(BANK.fragor.filter(x=>!have.has(x.q)&&(c?x.n!=null:x.o&&(!M.cats||M.cats.has(x.c)))),1)[0];if(!nb)return;const nq=toQ(nb,c?'closest':q.type);if(q.cat==='⭐ Finalfråga')nq.cat=q.cat;M.ed[i]=nq;if(M.open.delete(q))M.open.add(nq);drawEditor()}
  else if(m==='save'){const bad=M.ed.map((x,k)=>{const r=checkQ(x);return r&&`Fråga ${k+1}: ${r}`}).filter(Boolean);if(!M.ed.length)bad.push('Lägg till minst en fråga.');if(bad.length){mmsg(bad.join('\n'));return}
-  useQuiz(M.ed.map(x=>x.type==='closest'?{type:x.type,cat:x.cat,q:x.q,unit:x.unit||'',a:+x.a,quip:x.quip,fact:x.fact}:x))}
+  useQuiz(M.ed.map(x=>x.type==='closest'?{type:x.type,cat:x.cat,q:x.q,unit:x.unit||'',a:+x.a,quip:x.quip,fact:x.fact}:x),true)}
 });
 
 /* ================= START ================= */
